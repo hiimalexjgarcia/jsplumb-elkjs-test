@@ -142,6 +142,11 @@ export class GraphSelectionController {
       return
     }
 
+    if (this.graph.wouldCreateCycle(this.connectSourceId, node.id)) {
+      this.actionStatus.textContent = 'That connection would create a cycle.'
+      return
+    }
+
     this.graph.addEdge(this.connectSourceId, node.id)
     this.connectSourceId = undefined
     this.selectNode(node.id)
