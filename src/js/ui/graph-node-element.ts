@@ -6,6 +6,9 @@ interface LabelChangeDetail {
 
 class GraphNodeElement extends HTMLElement {
   private editingInput?: HTMLInputElement
+  private lastTapTime = 0
+  private lastTapX = 0
+  private lastTapY = 0
 
   constructor() {
     super()
@@ -53,6 +56,22 @@ class GraphNodeElement extends HTMLElement {
     `
 
     this.addEventListener('dblclick', () => this.startEditing())
+    // Touch devices do not fire dblclick, so detect a double-tap manually.
+    this.addEventListener('pointerup', (event) => {
+      if (event.pointerType !== 'touch' || this.editingInput) {
+        return
+      }
+      const now = performance.now()
+      const moved = Math.hypot(event.clientX - this.lastTapX, event.clientY - this.lastTapY)
+      if (now - this.lastTapTime < 320 && moved < 12) {
+        this.lastTapTime = 0
+        this.startEditing()
+        return
+      }
+      this.lastTapTime = now
+      this.lastTapX = event.clientX
+      this.lastTapY = event.clientY
+    })
   }
 
   editLabel(): void {

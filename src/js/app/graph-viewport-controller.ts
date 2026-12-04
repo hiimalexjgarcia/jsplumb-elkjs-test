@@ -14,7 +14,7 @@ interface PinchStart {
 
 const minimumZoom = 0.25
 const maximumZoom = 2.5
-const minimumTouchFitZoom = 0.5
+const minimumTouchFitZoom = 0.55
 
 export class GraphViewportController {
   private readonly pointers = new Map<number, PointerPosition>()
