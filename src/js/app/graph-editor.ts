@@ -99,6 +99,9 @@ export class GraphEditor {
       graph,
       requireElement(root, '#graph-viewport'),
       requireElement(root, '#graph-surface'),
+      (message) => {
+        this.actionStatus.textContent = message
+      },
     )
     this.selection = new GraphSelectionController(
       this.container,

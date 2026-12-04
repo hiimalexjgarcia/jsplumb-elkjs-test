@@ -23,6 +23,7 @@ export class GraphInteractionController {
     private readonly render: () => Promise<void>,
     private readonly canvasPointFromClient: (x: number, y: number) => GraphPosition | undefined,
     private readonly addConnectedNode: (sourceId: string, position: GraphPosition) => Promise<void>,
+    private readonly onStatus: (message: string) => void = () => {},
   ) {
     this.toolkit = newInstance({
       container,
@@ -46,8 +47,13 @@ export class GraphInteractionController {
         return
       }
 
-      const edge = this.graph.addEdge(sourceId, targetId)
-      this.transientEdgeIds.set(connection, edge.id)
+      try {
+        const edge = this.graph.addEdge(sourceId, targetId)
+        this.transientEdgeIds.set(connection, edge.id)
+      } catch (error) {
+        this.toolkit.deleteConnection(connection)
+        this.onStatus(error instanceof Error ? error.message : 'That connection would create a cycle.')
+      }
       this.requestRender()
     })
 

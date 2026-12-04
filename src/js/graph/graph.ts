@@ -37,9 +37,42 @@ export class Graph {
       }
     }
 
+    if (this.wouldCreateCycle(sourceNodeId, targetNodeId)) {
+      throw new Error(`Cannot connect "${sourceNodeId}" to "${targetNodeId}": that would create a cycle`)
+    }
+
     const edge = { id: crypto.randomUUID(), sourceNodeId, targetNodeId }
     this.edges.push(edge)
     return edge
+  }
+
+  wouldCreateCycle(sourceNodeId: string, targetNodeId: string): boolean {
+    return this.hasPath(targetNodeId, sourceNodeId)
+  }
+
+  private hasPath(startNodeId: string, goalNodeId: string): boolean {
+    if (startNodeId === goalNodeId) {
+      return true
+    }
+
+    const visited = new Set<string>()
+    const stack: string[] = [startNodeId]
+    while (stack.length > 0) {
+      const current = stack.pop() as string
+      if (current === goalNodeId) {
+        return true
+      }
+      if (visited.has(current)) {
+        continue
+      }
+      visited.add(current)
+      for (const edge of this.edges) {
+        if (edge.sourceNodeId === current) {
+          stack.push(edge.targetNodeId)
+        }
+      }
+    }
+    return false
   }
 
   getConnectedNodeIds(): Set<string> {
