@@ -1,6 +1,6 @@
 .graph-viewport {
     position: relative;
-    height: min(70vh, 760px);
+    height: min(70dvh, 760px);
     min-height: 320px;
     overflow: hidden;
     overscroll-behavior: contain;
@@ -101,9 +101,34 @@ graph-node:focus {
     }
 }
 
+/* Wide, invisible tap target rendered behind each visible edge line. */
+.graph-edges path.graph-edge-hit {
+    stroke: transparent;
+    stroke-width: 20px;
+    pointer-events: stroke;
+    cursor: pointer;
+}
+
 graph-node.graph-node-selected {
     outline: 2px solid #0d6efd;
     outline-offset: 2px;
+}
+
+/* Touch polish: no tap flash, no long-press callout, no text selection
+   while panning/dragging the canvas. */
+#graph-canvas,
+.graph-surface,
+graph-node,
+.graph-toolbar .btn {
+    -webkit-tap-highlight-color: transparent;
+}
+
+graph-node,
+.graph-edges path,
+#graph-canvas {
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
 }
 
 @media (pointer: coarse) {
@@ -113,6 +138,47 @@ graph-node.graph-node-selected {
 
     .graph-edges path {
         stroke-width: 4px;
+    }
+}
+
+/* Touch / small-screen targets: keep toolbar buttons and zoom controls at
+   least 44px so they are comfortably tappable. */
+@media (pointer: coarse), (max-width: 767px) {
+    .graph-toolbar .btn {
+        flex: 0 0 auto;
+        white-space: nowrap;
+        min-height: 44px;
+        --bs-btn-font-size: 1rem;
+        --bs-btn-padding-y: 0.5rem;
+        --bs-btn-padding-x: 0.75rem;
+    }
+
+    .graph-toolbar .btn-group {
+        flex: 0 0 auto;
+    }
+
+    .graph-toolbar .btn-group .btn {
+        min-width: 44px;
+        padding-inline: 0;
+    }
+}
+
+/* Keep the toolbar on a single horizontally scrollable row on phones so it
+   does not wrap to two rows and steal vertical space from the graph. */
+@media (max-width: 767px) {
+    .graph-toolbar {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+    }
+
+    .graph-toolbar::-webkit-scrollbar {
+        display: none;
+    }
+
+    .graph-viewport {
+        height: clamp(320px, calc(100dvh - 8rem), 760px);
     }
 }
 
