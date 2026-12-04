@@ -7,8 +7,9 @@
     <title>jsplumb-elkjs-test</title>
   </head>
   <body>
-    <main id="graph-editor">
-      <div class="d-flex align-items-center gap-2 m-3 graph-toolbar">
+    <main id="graph-editor" role="application" aria-label="Graph editor workspace">
+      <a href="#graph-viewport" class="visually-hidden-focusable">Skip to graph canvas</a>
+      <div class="d-flex align-items-center gap-2 m-3 graph-toolbar" role="toolbar" aria-label="Graph editor controls">
         <button id="add-node" class="btn btn-sm btn-primary" type="button">Add node</button>
         <button id="show-graph" class="btn btn-sm btn-secondary" type="button">Show graph</button>
         <button id="connect-mode" class="btn btn-sm btn-outline-primary" type="button" aria-pressed="false">

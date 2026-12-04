@@ -7,7 +7,12 @@ const lineLayerClass = 'graph-edge-lines'
 const hitPathClass = 'graph-edge-hit'
 const linePathClass = 'graph-edge-line'
 
-export function renderEdgeRoutes(routes: EdgeRoute[], width: number, height: number): SVGSVGElement {
+export function renderEdgeRoutes(
+  routes: EdgeRoute[],
+  width: number,
+  height: number,
+  getEdgeLabel?: (edgeId: string) => string,
+): SVGSVGElement {
   const svg = document.createElementNS(svgNamespace, 'svg')
   svg.classList.add('graph-edges')
   svg.setAttribute('role', 'group')
@@ -36,7 +41,7 @@ export function renderEdgeRoutes(routes: EdgeRoute[], width: number, height: num
   svg.appendChild(createLayer(hitLayerClass))
   svg.appendChild(createLayer(lineLayerClass))
 
-  updateEdgeRoutes(svg, routes, width, height)
+  updateEdgeRoutes(svg, routes, width, height, getEdgeLabel)
   return svg
 }
 
@@ -45,6 +50,7 @@ export function updateEdgeRoutes(
   routes: EdgeRoute[],
   width: number,
   height: number,
+  getEdgeLabel?: (edgeId: string) => string,
 ): void {
   svg.setAttribute('width', `${width}`)
   svg.setAttribute('height', `${height}`)
@@ -90,7 +96,8 @@ export function updateEdgeRoutes(
       line.dataset.sectionIndex = `${index}`
       line.setAttribute('role', 'button')
       line.setAttribute('tabindex', '0')
-      line.setAttribute('aria-label', `Connection ${id}; activate for options`)
+      const edgeLabel = getEdgeLabel ? getEdgeLabel(id) : `Connection ${id}`
+      line.setAttribute('aria-label', `${edgeLabel}; activate for options`)
       line.setAttribute('d', d)
       if (isLastSection) {
         line.setAttribute('marker-end', `url(#${edgeArrowId})`)

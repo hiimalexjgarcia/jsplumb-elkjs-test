@@ -59,12 +59,22 @@ export class GraphSceneRenderer {
 
         node.style.width = `${position.width}px`
         node.style.height = `${position.height}px`
+        node.setAttribute('role', 'button')
         node.setAttribute('aria-label', `Node: ${label}`)
         interactions.setDraggable(node, !connectedNodeIds.has(id))
       })
 
       if (!this.renderedEdges) {
-        this.renderedEdges = renderEdgeRoutes(layout.edges, layout.width, layout.height)
+        const getEdgeLabel = (edgeId: string): string => {
+          const edge = graph.edges.find((e) => e.id === edgeId)
+          if (!edge) return `Connection ${edgeId}`
+          const sourceNode = graph.nodes.find((n) => n.id === edge.sourceNodeId)
+          const targetNode = graph.nodes.find((n) => n.id === edge.targetNodeId)
+          const sourceLabel = sourceNode?.label || edge.sourceNodeId
+          const targetLabel = targetNode?.label || edge.targetNodeId
+          return `Edge from ${sourceLabel} to ${targetLabel}`
+        }
+        this.renderedEdges = renderEdgeRoutes(layout.edges, layout.width, layout.height, getEdgeLabel)
         this.container.prepend(this.renderedEdges)
         firstRender = true
       }
@@ -86,6 +96,7 @@ export class GraphSceneRenderer {
     node.style.width = `${position.width}px`
     node.style.height = `${position.height}px`
     node.tabIndex = 0
+    node.setAttribute('role', 'button')
     node.setAttribute('aria-label', `Node: ${label}`)
     this.container.appendChild(node)
     interactions.attachNode(node, id)

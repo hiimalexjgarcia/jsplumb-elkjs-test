@@ -27,6 +27,21 @@ class GraphNodeElement extends HTMLElement {
           box-shadow: rgba(0, 0, 0, .25) 3px 3px 3px;
         }
 
+        @media (prefers-color-scheme: dark) {
+          .node {
+            border-color: #6c757d;
+            background-color: #343a40;
+            color: #f8f9fa;
+            box-shadow: rgba(0, 0, 0, .5) 3px 3px 3px;
+          }
+        }
+
+        @media (prefers-contrast: more) {
+          .node {
+            border-width: 2px;
+          }
+        }
+
         input {
           box-sizing: border-box;
           width: 100%;
