@@ -147,6 +147,14 @@ graph-node,
 @media (pointer: coarse) {
     .graph-endpoint {
         opacity: 0.5;
+        /* Endpoints are visual-only on touch so the node body stays fully
+           grabbable for dragging and double-tap; connecting uses the
+           dedicated Connect mode. */
+        pointer-events: none;
+    }
+
+    .graph-endpoint circle {
+        pointer-events: none;
     }
 
     .graph-edges path {
@@ -303,5 +311,36 @@ graph-node,
         --bs-btn-padding-x: 0.5rem;
         --bs-btn-font-size: 0.875rem;
         --bs-btn-border-radius: var(--bs-border-radius-sm);
+    }
+}
+
+/* Respect notch / home-indicator safe areas (viewport-fit=cover is set). */
+@supports (padding: max(0px)) {
+    #graph-editor {
+        padding-left: max(0px, env(safe-area-inset-left));
+        padding-right: max(0px, env(safe-area-inset-right));
+        padding-top: max(0px, env(safe-area-inset-top));
+        padding-bottom: max(0px, env(safe-area-inset-bottom));
+    }
+}
+
+/* Right-edge fade hint that the toolbar scrolls horizontally on phones. */
+@media (max-width: 767px) {
+    .graph-toolbar {
+        -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+        mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+    }
+}
+
+/* Landscape phones: reclaim vertical space so the canvas is not cramped
+   and the page does not scroll. */
+@media (max-height: 480px) and (orientation: landscape) {
+    .graph-toolbar {
+        margin-bottom: 0.5rem;
+    }
+
+    .graph-viewport {
+        min-height: 0;
+        height: calc(100dvh - 4.75rem);
     }
 }
