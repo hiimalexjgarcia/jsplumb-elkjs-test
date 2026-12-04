@@ -122,7 +122,8 @@ export class GraphSelectionController {
       x: Math.max(0, point.x - graphNodeWidth / 2),
       y: Math.max(0, point.y - graphNodeHeight / 2),
     }).then(() => {
-      this.actionStatus.textContent = 'Connected. Tap a source node to continue.'
+      this.exitConnectMode()
+      this.actionStatus.textContent = 'Connected.'
     }).catch((error: unknown) => {
       console.error(error)
       this.actionStatus.textContent = 'Could not create the connected node.'
@@ -154,9 +155,16 @@ export class GraphSelectionController {
 
     this.graph.addEdge(this.connectSourceId, node.id)
     this.connectSourceId = undefined
+    this.exitConnectMode()
     this.selectNode(node.id)
-    this.actionStatus.textContent = 'Connected. Tap a source node to continue.'
+    this.actionStatus.textContent = 'Connected.'
     this.render()
+  }
+
+  private exitConnectMode(): void {
+    this.connectMode = false
+    this.connectSourceId = undefined
+    this.updateConnectModeStatus()
   }
 
   private setSelection(selection: GraphSelection | undefined): void {
