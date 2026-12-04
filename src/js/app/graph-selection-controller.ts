@@ -147,6 +147,11 @@ export class GraphSelectionController {
       return
     }
 
+    if (this.graph.wouldCreateDuplicate(this.connectSourceId, node.id)) {
+      this.actionStatus.textContent = 'Those nodes are already connected.'
+      return
+    }
+
     this.graph.addEdge(this.connectSourceId, node.id)
     this.connectSourceId = undefined
     this.selectNode(node.id)

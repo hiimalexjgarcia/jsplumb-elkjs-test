@@ -58,3 +58,49 @@ describe('Graph cycle prevention', () => {
     expect(graph.edges).toHaveLength(2)
   })
 })
+
+describe('Graph duplicate edge prevention', () => {
+  const buildGraph = (): Graph => new Graph(
+    [
+      { id: 'a', label: 'A' },
+      { id: 'b', label: 'B' },
+      { id: 'c', label: 'C' },
+    ],
+    [
+      { id: 'ab', sourceNodeId: 'a', targetNodeId: 'b' },
+      { id: 'bc', sourceNodeId: 'b', targetNodeId: 'c' },
+    ],
+  )
+
+  it('detects when an edge already exists', () => {
+    const graph = buildGraph()
+
+    expect(graph.wouldCreateDuplicate('a', 'b')).toBe(true)
+  })
+
+  it('allows a reverse edge between unrelated nodes', () => {
+    const graph = buildGraph()
+    // a→b and b→c exist. c→a would be a cycle; but a fresh graph
+    // with only a→b allows b←a to be tested without cycles.
+    const g2 = new Graph(
+      [{ id: 'x', label: 'X' }, { id: 'y', label: 'Y' }],
+      [{ id: 'xy', sourceNodeId: 'x', targetNodeId: 'y' }],
+    )
+    expect(g2.wouldCreateDuplicate('y', 'x')).toBe(false)
+    // y→x would form a cycle (x→y exists), so we just verify no duplicate flag
+    expect(graph.wouldCreateDuplicate('b', 'a')).toBe(false)
+  })
+
+  it('allows a new edge between different nodes', () => {
+    const graph = buildGraph()
+
+    expect(graph.wouldCreateDuplicate('a', 'c')).toBe(false)
+  })
+
+  it('rejects adding a duplicate edge', () => {
+    const graph = buildGraph()
+
+    expect(() => graph.addEdge('a', 'b')).toThrow(/already exists/)
+    expect(graph.edges).toHaveLength(2)
+  })
+})

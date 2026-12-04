@@ -37,6 +37,10 @@ export class Graph {
       }
     }
 
+    if (this.wouldCreateDuplicate(sourceNodeId, targetNodeId)) {
+      throw new Error(`Cannot connect "${sourceNodeId}" to "${targetNodeId}": an edge already exists`)
+    }
+
     if (this.wouldCreateCycle(sourceNodeId, targetNodeId)) {
       throw new Error(`Cannot connect "${sourceNodeId}" to "${targetNodeId}": that would create a cycle`)
     }
@@ -44,6 +48,12 @@ export class Graph {
     const edge = { id: crypto.randomUUID(), sourceNodeId, targetNodeId }
     this.edges.push(edge)
     return edge
+  }
+
+  wouldCreateDuplicate(sourceNodeId: string, targetNodeId: string): boolean {
+    return this.edges.some(
+      (edge) => edge.sourceNodeId === sourceNodeId && edge.targetNodeId === targetNodeId,
+    )
   }
 
   wouldCreateCycle(sourceNodeId: string, targetNodeId: string): boolean {

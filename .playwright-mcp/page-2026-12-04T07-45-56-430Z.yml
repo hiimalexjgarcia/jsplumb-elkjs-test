@@ -1,0 +1,44 @@
+- application "Graph editor workspace" [ref=f2e2]:
+  - link "Skip to graph canvas" [ref=f2e3] [cursor=pointer]:
+    - /url: "#graph-viewport"
+  - toolbar "Graph editor controls" [ref=f2e4]:
+    - button "Add node" [ref=f2e5] [cursor=pointer]
+    - button "Show graph" [ref=f2e6] [cursor=pointer]
+    - button "Connect" [ref=f2e7] [cursor=pointer]
+    - button "Edit selected" [disabled]
+    - button "Delete selected" [disabled]
+    - group "Graph zoom" [ref=f2e8]:
+      - button "Zoom out" [ref=f2e9] [cursor=pointer]: −
+      - button "Fit" [ref=f2e10] [cursor=pointer]
+      - button "Zoom in" [ref=f2e11] [cursor=pointer]: +
+    - status
+  - region "Graph workspace" [ref=f2e12]:
+    - generic [ref=f2e14]:
+      - group "Graph connections" [ref=f2e15]:
+        - generic [ref=f2e16]:
+          - generic [aria-hidden] [ref=f2e17] [cursor=pointer]
+          - generic [aria-hidden] [ref=f2e18] [cursor=pointer]
+          - generic [aria-hidden] [ref=f2e19] [cursor=pointer]
+          - generic [aria-hidden] [ref=f2e20] [cursor=pointer]
+          - generic [aria-hidden] [ref=f2e21] [cursor=pointer]
+          - generic [aria-hidden] [ref=f2e22] [cursor=pointer]
+        - generic [ref=f2e23]:
+          - button "Edge from n1 to n2; activate for options" [ref=f2e24] [cursor=pointer]
+          - button "Edge from n1 to n3; activate for options"
+          - button "Edge from n1 to n5; activate for options" [ref=f2e25] [cursor=pointer]
+          - button "Edge from n2 to n4; activate for options" [ref=f2e26] [cursor=pointer]
+          - button "Edge from n3 to n4; activate for options" [ref=f2e27] [cursor=pointer]
+          - button "Edge from n4 to n6; activate for options" [ref=f2e28] [cursor=pointer]
+          - button "Edge from n5 to n6; activate for options" [ref=f2e29] [cursor=pointer]
+      - 'button "Node: n1" [ref=f2e30] [cursor=pointer]':
+        - generic [ref=f2e31]: n1
+      - 'button "Node: n2" [ref=f2e34] [cursor=pointer]':
+        - generic [ref=f2e35]: n2
+      - 'button "Node: n3" [ref=f2e38] [cursor=pointer]':
+        - generic [ref=f2e39]: n3
+      - 'button "Node: n4" [ref=f2e42] [cursor=pointer]':
+        - generic [ref=f2e43]: n4
+      - 'button "Node: n5" [ref=f2e46] [cursor=pointer]':
+        - generic [ref=f2e47]: n5
+      - 'button "Node: n6" [ref=f2e50] [cursor=pointer]':
+        - generic [ref=f2e51]: n6
