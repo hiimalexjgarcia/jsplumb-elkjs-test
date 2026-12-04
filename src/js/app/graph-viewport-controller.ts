@@ -14,9 +14,11 @@ interface PinchStart {
 
 const minimumZoom = 0.25
 const maximumZoom = 2.5
+const minimumTouchFitZoom = 0.5
 
 export class GraphViewportController {
   private readonly pointers = new Map<number, PointerPosition>()
+  private readonly coarsePointer = window.matchMedia('(pointer: coarse)').matches
   private zoom = 1
   private pan: GraphPosition = { x: 0, y: 0 }
   private contentWidth = 0
@@ -150,7 +152,8 @@ export class GraphViewportController {
       (this.viewport.clientHeight - 24) / this.contentHeight,
       1,
     )
-    this.zoom = Math.max(minimumZoom, Math.min(maximumZoom, scale))
+    const lowerBound = this.coarsePointer ? minimumTouchFitZoom : minimumZoom
+    this.zoom = Math.max(lowerBound, Math.min(maximumZoom, scale))
     this.pan = {
       x: this.viewport.clientWidth / 2 - this.contentWidth * this.zoom / 2,
       y: this.viewport.clientHeight / 2 - this.contentHeight * this.zoom / 2,

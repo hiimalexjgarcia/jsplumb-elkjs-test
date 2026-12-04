@@ -2,6 +2,10 @@ import type { EdgeRoute } from '../layout/elk-layout'
 
 const svgNamespace = 'http://www.w3.org/2000/svg'
 const edgeArrowId = 'graph-edge-arrow'
+const hitLayerClass = 'graph-edge-hits'
+const lineLayerClass = 'graph-edge-lines'
+const hitPathClass = 'graph-edge-hit'
+const linePathClass = 'graph-edge-line'
 
 export function renderEdgeRoutes(routes: EdgeRoute[], width: number, height: number): SVGSVGElement {
   const svg = document.createElementNS(svgNamespace, 'svg')
@@ -27,6 +31,11 @@ export function renderEdgeRoutes(routes: EdgeRoute[], width: number, height: num
   definitions.appendChild(arrow)
   svg.appendChild(definitions)
 
+  // Wide transparent hit paths sit below the visible lines so taps near an
+  // edge register without making the visible stroke look heavy.
+  svg.appendChild(createLayer(hitLayerClass))
+  svg.appendChild(createLayer(lineLayerClass))
+
   updateEdgeRoutes(svg, routes, width, height)
   return svg
 }
@@ -41,8 +50,14 @@ export function updateEdgeRoutes(
   svg.setAttribute('height', `${height}`)
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`)
 
-  const existingPaths = new Map(
-    Array.from(svg.querySelectorAll<SVGPathElement>('path[data-edge-id]'))
+  const hitLayer = ensureLayer(svg, hitLayerClass)
+  const lineLayer = ensureLayer(svg, lineLayerClass)
+  const existingHits = new Map(
+    Array.from(hitLayer.querySelectorAll<SVGPathElement>(`path.${hitPathClass}[data-edge-id]`))
+      .map((path) => [pathKey(path.dataset.edgeId!, Number(path.dataset.sectionIndex)), path]),
+  )
+  const existingLines = new Map(
+    Array.from(lineLayer.querySelectorAll<SVGPathElement>(`path.${linePathClass}[data-edge-id]`))
       .map((path) => [pathKey(path.dataset.edgeId!, Number(path.dataset.sectionIndex)), path]),
   )
   const updatedKeys = new Set<string>()
@@ -54,34 +69,66 @@ export function updateEdgeRoutes(
       }
 
       const key = pathKey(id, index)
-      const path = existingPaths.get(key) ?? document.createElementNS(svgNamespace, 'path')
       updatedKeys.add(key)
       const [start, ...remaining] = points
-      path.dataset.edgeId = id
-      path.dataset.sectionIndex = `${index}`
-      path.setAttribute('role', 'button')
-      path.setAttribute('tabindex', '0')
-      path.setAttribute('aria-label', `Connection ${id}; activate for options`)
-      path.setAttribute(
-        'd',
-        `M ${start.x} ${start.y} ${remaining.map(({ x, y }) => `L ${x} ${y}`).join(' ')}`,
-      )
-      if (index === sections.length - 1) {
-        path.setAttribute('marker-end', `url(#${edgeArrowId})`)
-      } else {
-        path.removeAttribute('marker-end')
+      const d = `M ${start.x} ${start.y} ${remaining.map(({ x, y }) => `L ${x} ${y}`).join(' ')}`
+      const isLastSection = index === sections.length - 1
+
+      const hit = existingHits.get(key) ?? document.createElementNS(svgNamespace, 'path')
+      hit.classList.add(hitPathClass)
+      hit.dataset.edgeId = id
+      hit.dataset.sectionIndex = `${index}`
+      hit.setAttribute('aria-hidden', 'true')
+      hit.setAttribute('d', d)
+      if (!hit.isConnected) {
+        hitLayer.appendChild(hit)
       }
-      if (!path.isConnected) {
-        svg.appendChild(path)
+
+      const line = existingLines.get(key) ?? document.createElementNS(svgNamespace, 'path')
+      line.classList.add(linePathClass)
+      line.dataset.edgeId = id
+      line.dataset.sectionIndex = `${index}`
+      line.setAttribute('role', 'button')
+      line.setAttribute('tabindex', '0')
+      line.setAttribute('aria-label', `Connection ${id}; activate for options`)
+      line.setAttribute('d', d)
+      if (isLastSection) {
+        line.setAttribute('marker-end', `url(#${edgeArrowId})`)
+      } else {
+        line.removeAttribute('marker-end')
+      }
+      if (!line.isConnected) {
+        lineLayer.appendChild(line)
       }
     })
   })
 
-  existingPaths.forEach((path, key) => {
+  existingHits.forEach((path, key) => {
     if (!updatedKeys.has(key)) {
       path.remove()
     }
   })
+  existingLines.forEach((path, key) => {
+    if (!updatedKeys.has(key)) {
+      path.remove()
+    }
+  })
+}
+
+function createLayer(className: string): SVGGElement {
+  const layer = document.createElementNS(svgNamespace, 'g')
+  layer.classList.add(className)
+  return layer
+}
+
+function ensureLayer(svg: SVGSVGElement, className: string): SVGGElement {
+  const existing = svg.querySelector<SVGGElement>(`:scope > .${className}`)
+  if (existing) {
+    return existing
+  }
+  const layer = createLayer(className)
+  svg.appendChild(layer)
+  return layer
 }
 
 function pathKey(edgeId: string, sectionIndex: number): string {

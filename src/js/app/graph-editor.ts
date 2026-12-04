@@ -38,6 +38,45 @@ export class GraphEditor {
   private mounted = false
   private listenerController?: AbortController
   private disposed = false
+  private longPressTimer?: number
+  private longPressStart?: { x: number; y: number }
+  private longPressPath: EventTarget[] = []
+  private longPressHandled = false
+
+  private readonly longPressPointerDown = (event: PointerEvent): void => {
+    if (event.pointerType !== 'touch') {
+      return
+    }
+    window.clearTimeout(this.longPressTimer)
+    this.longPressHandled = false
+    this.longPressStart = { x: event.clientX, y: event.clientY }
+    this.longPressPath = event.composedPath()
+    this.longPressTimer = window.setTimeout(() => {
+      this.longPressTimer = undefined
+      if (!this.longPressStart || this.longPressPath.some((target) => target instanceof HTMLInputElement)) {
+        return
+      }
+      this.longPressHandled = true
+      this.showContextMenuAt(this.longPressPath, this.longPressStart.x, this.longPressStart.y)
+    }, 500)
+  }
+
+  private readonly longPressPointerMove = (event: PointerEvent): void => {
+    if (this.longPressTimer === undefined || !this.longPressStart) {
+      return
+    }
+    const moved = Math.hypot(
+      event.clientX - this.longPressStart.x,
+      event.clientY - this.longPressStart.y,
+    ) > 10
+    if (moved) {
+      this.cancelLongPress()
+    }
+  }
+
+  private readonly longPressPointerEnd = (): void => {
+    this.cancelLongPress()
+  }
 
   constructor(
     root: HTMLElement,
@@ -85,6 +124,10 @@ export class GraphEditor {
     this.listenerController = listeners
     this.container.addEventListener('contextmenu', (event) => this.showContextMenu(event), { signal: listeners.signal })
     this.container.addEventListener('click', (event) => this.handleCanvasClick(event), { signal: listeners.signal })
+    this.container.addEventListener('pointerdown', this.longPressPointerDown, { capture: true, signal: listeners.signal })
+    this.container.addEventListener('pointermove', this.longPressPointerMove, { capture: true, signal: listeners.signal })
+    this.container.addEventListener('pointerup', this.longPressPointerEnd, { capture: true, signal: listeners.signal })
+    this.container.addEventListener('pointercancel', this.longPressPointerEnd, { capture: true, signal: listeners.signal })
     this.container.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter' && event.key !== ' ') {
         return
@@ -139,23 +182,33 @@ export class GraphEditor {
       return
     }
     this.disposed = true
+    window.clearTimeout(this.longPressTimer)
+    this.longPressTimer = undefined
     this.listenerController?.abort()
     this.contextMenu.dispose()
     this.canvas.dispose()
   }
 
   private showContextMenu(event: MouseEvent): void {
-    const path = event.composedPath()
-    const edge = this.edgeFromPath(path)
-    const node = this.nodeFromPath(path) ?? this.nodeAtPoint(event.clientX, event.clientY)
+    if (this.longPressHandled) {
+      event.preventDefault()
+      return
+    }
 
     event.preventDefault()
+    this.showContextMenuAt(event.composedPath(), event.clientX, event.clientY)
+  }
+
+  private showContextMenuAt(path: EventTarget[], x: number, y: number): void {
+    const edge = this.edgeFromPath(path)
+    const node = this.nodeFromPath(path) ?? this.nodeAtPoint(x, y)
+
     if (node) {
-      this.showNodeContextMenu(node, event.clientX, event.clientY)
+      this.showNodeContextMenu(node, x, y)
     } else if (edge?.dataset.edgeId) {
-      this.showEdgeContextMenu(edge, event.clientX, event.clientY)
+      this.showEdgeContextMenu(edge, x, y)
     } else {
-      const point = this.canvas.canvasPointFromClient(event.clientX, event.clientY)
+      const point = this.canvas.canvasPointFromClient(x, y)
       if (!point) {
         return
       }
@@ -165,8 +218,14 @@ export class GraphEditor {
       }
       this.contextMenu.show([
         { label: 'Add node', action: { type: 'add-node', position } },
-      ], event.clientX, event.clientY, this.addNodeButton)
+      ], x, y, this.addNodeButton)
     }
+  }
+
+  private cancelLongPress(): void {
+    window.clearTimeout(this.longPressTimer)
+    this.longPressTimer = undefined
+    this.longPressStart = undefined
   }
 
   private showNodeContextMenu(node: HTMLElementTagNameMap['graph-node'], x: number, y: number): void {
