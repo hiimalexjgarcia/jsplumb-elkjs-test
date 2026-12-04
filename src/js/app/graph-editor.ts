@@ -42,6 +42,7 @@ export class GraphEditor {
   private longPressStart?: { x: number; y: number }
   private longPressPath: EventTarget[] = []
   private longPressHandled = false
+  private tapMoved = false
 
   private readonly longPressPointerDown = (event: PointerEvent): void => {
     if (event.pointerType !== 'touch') {
@@ -49,6 +50,7 @@ export class GraphEditor {
     }
     window.clearTimeout(this.longPressTimer)
     this.longPressHandled = false
+    this.tapMoved = false
     this.longPressStart = { x: event.clientX, y: event.clientY }
     this.longPressPath = event.composedPath()
     this.longPressTimer = window.setTimeout(() => {
@@ -70,11 +72,24 @@ export class GraphEditor {
       event.clientY - this.longPressStart.y,
     ) > 10
     if (moved) {
+      this.tapMoved = true
       this.cancelLongPress()
     }
   }
 
-  private readonly longPressPointerEnd = (): void => {
+  private readonly longPressPointerUp = (event: PointerEvent): void => {
+    const handled = this.longPressHandled
+    const moved = this.tapMoved
+    const start = this.longPressStart
+    this.cancelLongPress()
+    // touch-action:none suppresses synthesized click events, so drive
+    // selection/connect from pointerup for touch taps.
+    if (event.pointerType === 'touch' && !handled && !moved && start) {
+      this.handleCanvasClick(event)
+    }
+  }
+
+  private readonly longPressPointerCancel = (): void => {
     this.cancelLongPress()
   }
 
@@ -129,8 +144,8 @@ export class GraphEditor {
     this.container.addEventListener('click', (event) => this.handleCanvasClick(event), { signal: listeners.signal })
     this.container.addEventListener('pointerdown', this.longPressPointerDown, { capture: true, signal: listeners.signal })
     this.container.addEventListener('pointermove', this.longPressPointerMove, { capture: true, signal: listeners.signal })
-    this.container.addEventListener('pointerup', this.longPressPointerEnd, { capture: true, signal: listeners.signal })
-    this.container.addEventListener('pointercancel', this.longPressPointerEnd, { capture: true, signal: listeners.signal })
+    this.container.addEventListener('pointerup', this.longPressPointerUp, { capture: true, signal: listeners.signal })
+    this.container.addEventListener('pointercancel', this.longPressPointerCancel, { capture: true, signal: listeners.signal })
     this.container.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter' && event.key !== ' ') {
         return
