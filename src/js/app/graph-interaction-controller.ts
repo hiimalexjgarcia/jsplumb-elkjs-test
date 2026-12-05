@@ -92,7 +92,10 @@ export class GraphInteractionController {
       source: true,
       target: true,
       maxConnections: -1,
-      anchor: 'Center',
+      // Continuous keeps the dot on the node perimeter (nearest the
+      // connection) instead of the center, so the node body center stays
+      // draggable while the edge dot remains a connect handle.
+      anchor: 'Continuous',
       endpoint: { type: 'Dot', options: { radius: 8, cssClass: 'graph-endpoint' } },
       connectorOverlays: [{ type: 'Arrow', options: { location: 1 } }],
     })

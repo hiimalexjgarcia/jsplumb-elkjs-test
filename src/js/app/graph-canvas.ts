@@ -26,7 +26,10 @@ export class GraphCanvas {
       viewport,
       surface,
       container,
-      (zoom) => this.interactions.setZoom(zoom),
+      (zoom) => {
+        this.interactions.setZoom(zoom)
+        this.onStatus(`Zoom ${Math.round(zoom * 100)}%`)
+      },
     )
     this.interactions = new GraphInteractionController(
       container,
