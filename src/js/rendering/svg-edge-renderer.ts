@@ -59,14 +59,8 @@ export function updateEdgeRoutes(
 
   const hitLayer = ensureLayer(svg, hitLayerClass)
   const lineLayer = ensureLayer(svg, lineLayerClass)
-  const existingHits = new Map(
-    Array.from(hitLayer.querySelectorAll<SVGPathElement>(`path.${hitPathClass}[data-edge-id]`))
-      .map((path) => [pathKey(path.dataset.edgeId!, Number(path.dataset.sectionIndex)), path]),
-  )
-  const existingLines = new Map(
-    Array.from(lineLayer.querySelectorAll<SVGPathElement>(`path.${linePathClass}[data-edge-id]`))
-      .map((path) => [pathKey(path.dataset.edgeId!, Number(path.dataset.sectionIndex)), path]),
-  )
+  const existingHits = collectPaths(hitLayer, hitPathClass)
+  const existingLines = collectPaths(lineLayer, linePathClass)
   const updatedKeys = new Set<string>()
   const crossings = computeEdgeCrossings(routes)
 
@@ -81,44 +75,61 @@ export function updateEdgeRoutes(
       updatedKeys.add(key)
       const sectionCrossings = edgeCrossings.filter((crossing) => crossing.sectionIndex === index)
       const d = buildSectionPath(points, sectionCrossings)
-      const isLastSection = index === sections.length - 1
 
-      const hit = existingHits.get(key) ?? document.createElementNS(svgNamespace, 'path')
-      hit.classList.add(hitPathClass)
-      hit.dataset.edgeId = id
-      hit.dataset.sectionIndex = `${index}`
+      const hit = ensurePath(existingHits, hitLayer, key, id, index, hitPathClass)
       hit.setAttribute('aria-hidden', 'true')
       hit.setAttribute('d', d)
-      if (!hit.isConnected) {
-        hitLayer.appendChild(hit)
-      }
 
-      const line = existingLines.get(key) ?? document.createElementNS(svgNamespace, 'path')
-      line.classList.add(linePathClass)
-      line.dataset.edgeId = id
-      line.dataset.sectionIndex = `${index}`
+      const line = ensurePath(existingLines, lineLayer, key, id, index, linePathClass)
       line.setAttribute('role', 'button')
       line.setAttribute('tabindex', '0')
       const edgeLabel = getEdgeLabel ? getEdgeLabel(id) : `Connection ${id}`
       line.setAttribute('aria-label', `${edgeLabel}; activate for options`)
       line.setAttribute('d', d)
-      if (isLastSection) {
+      if (index === sections.length - 1) {
         line.setAttribute('marker-end', `url(#${edgeArrowId})`)
       } else {
         line.removeAttribute('marker-end')
       }
-      if (!line.isConnected) {
-        lineLayer.appendChild(line)
-      }
     })
   })
 
-  existingHits.forEach((path, key) => {
-    if (!updatedKeys.has(key)) {
-      path.remove()
-    }
-  })
-  existingLines.forEach((path, key) => {
+  removeStalePaths(existingHits, updatedKeys)
+  removeStalePaths(existingLines, updatedKeys)
+}
+
+/** Indexes the current path elements of a layer by their edge/section key. */
+function collectPaths(layer: SVGGElement, className: string): Map<string, SVGPathElement> {
+  return new Map(
+    Array.from(layer.querySelectorAll<SVGPathElement>(`path.${className}[data-edge-id]`))
+      .map((path) => [pathKey(path.dataset.edgeId!, Number(path.dataset.sectionIndex)), path]),
+  )
+}
+
+/** Returns the path for a key, creating and appending it to `layer` if new. */
+function ensurePath(
+  paths: Map<string, SVGPathElement>,
+  layer: SVGGElement,
+  key: string,
+  edgeId: string,
+  sectionIndex: number,
+  className: string,
+): SVGPathElement {
+  const existing = paths.get(key)
+  if (existing) {
+    return existing
+  }
+
+  const path = document.createElementNS(svgNamespace, 'path')
+  path.classList.add(className)
+  path.dataset.edgeId = edgeId
+  path.dataset.sectionIndex = `${sectionIndex}`
+  layer.appendChild(path)
+  return path
+}
+
+function removeStalePaths(paths: Map<string, SVGPathElement>, updatedKeys: Set<string>): void {
+  paths.forEach((path, key) => {
     if (!updatedKeys.has(key)) {
       path.remove()
     }
