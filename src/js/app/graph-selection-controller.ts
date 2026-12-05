@@ -25,6 +25,14 @@ export class GraphSelectionController {
     this.setSelection({ type: 'node', id: nodeId })
   }
 
+  clear(): void {
+    if (this.connectMode) {
+      this.exitConnectMode()
+    }
+    this.setSelection(undefined)
+    this.actionStatus.textContent = ''
+  }
+
   selectEdge(edgeId: string): void {
     this.setSelection({ type: 'edge', id: edgeId })
   }
