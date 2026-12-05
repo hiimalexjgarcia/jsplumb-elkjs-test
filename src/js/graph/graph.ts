@@ -148,11 +148,31 @@ export class Graph {
       throw new Error(`Cannot remove unknown node "${id}"`)
     }
 
+    const predecessors = this.edges
+      .filter((edge) => edge.targetNodeId === id)
+      .map((edge) => edge.sourceNodeId)
+    const successors = this.edges
+      .filter((edge) => edge.sourceNodeId === id)
+      .map((edge) => edge.targetNodeId)
+
     this.nodes.splice(nodeIndex, 1)
     for (let edgeIndex = this.edges.length - 1; edgeIndex >= 0; edgeIndex -= 1) {
       const edge = this.edges[edgeIndex]
       if (edge.sourceNodeId === id || edge.targetNodeId === id) {
         this.edges.splice(edgeIndex, 1)
+      }
+    }
+
+    for (const source of predecessors) {
+      for (const target of successors) {
+        if (source === target) {
+          continue
+        }
+        try {
+          this.addEdge(source, target)
+        } catch {
+          // Ignore duplicate/cycle failures.
+        }
       }
     }
   }
