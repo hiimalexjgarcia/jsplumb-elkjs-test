@@ -14,6 +14,7 @@ type GraphEditorAction =
   | { type: 'edit-node'; nodeId: string }
   | { type: 'delete-node'; nodeId: string }
   | { type: 'delete-edge'; edgeId: string }
+  | { type: 'insert-node'; edgeId: string }
   | { type: 'add-node'; position: GraphPosition }
 
 function requireElement<T extends Element>(root: ParentNode, selector: string): T {
@@ -32,6 +33,7 @@ export class GraphEditor {
   private readonly connectModeButton: HTMLButtonElement
   private readonly editSelectedButton: HTMLButtonElement
   private readonly deleteSelectedButton: HTMLButtonElement
+  private readonly insertSelectedButton: HTMLButtonElement
   private readonly zoomInButton: HTMLButtonElement
   private readonly zoomOutButton: HTMLButtonElement
   private readonly fitGraphButton: HTMLButtonElement
@@ -61,6 +63,7 @@ export class GraphEditor {
     this.connectModeButton = requireElement(root, '#connect-mode')
     this.editSelectedButton = requireElement(root, '#edit-selected')
     this.deleteSelectedButton = requireElement(root, '#delete-selected')
+    this.insertSelectedButton = requireElement(root, '#insert-node-selected')
     this.zoomInButton = requireElement(root, '#zoom-in')
     this.zoomOutButton = requireElement(root, '#zoom-out')
     this.fitGraphButton = requireElement(root, '#fit-graph')
@@ -82,6 +85,7 @@ export class GraphEditor {
       this.connectModeButton,
       this.editSelectedButton,
       this.deleteSelectedButton,
+      this.insertSelectedButton,
       this.actionStatus,
     )
     this.contextMenu = new GraphContextMenu<GraphEditorAction>((action) => this.handleContextAction(action))
@@ -102,6 +106,14 @@ export class GraphEditor {
     // click/long-press handlers (e.g. Connect-mode "tap empty area").
     this.viewport.addEventListener('contextmenu', (event) => this.showContextMenu(event), { signal: listeners.signal })
     this.viewport.addEventListener('click', (event) => this.handleCanvasClick(event), { signal: listeners.signal })
+    this.viewport.addEventListener('dblclick', (event) => {
+      const edge = edgeFromPath(event.composedPath())
+      if (edge?.dataset.edgeId) {
+        this.selection.selectEdge(edge.dataset.edgeId)
+        this.selection.insertSelectedEdge()
+        this.focusAddNode()
+      }
+    }, { signal: listeners.signal })
     this.viewport.addEventListener('pointerdown', this.longPress.pointerDown, { capture: true, signal: listeners.signal })
     // The viewport captures the pointer during pan/pinch, so listen for
     // move/up/cancel at the document level to still cancel the long-press.
@@ -140,6 +152,10 @@ export class GraphEditor {
     this.editSelectedButton.addEventListener('click', () => this.selection.editSelection(), { signal: listeners.signal })
     this.deleteSelectedButton.addEventListener('click', () => {
       this.selection.deleteSelection()
+      this.focusAddNode()
+    }, { signal: listeners.signal })
+    this.insertSelectedButton.addEventListener('click', () => {
+      this.selection.insertSelectedEdge()
       this.focusAddNode()
     }, { signal: listeners.signal })
     this.zoomInButton.addEventListener('click', () => this.canvas.zoomIn(), { signal: listeners.signal })
@@ -326,6 +342,7 @@ export class GraphEditor {
     this.selection.selectEdge(edgeId)
     const bounds = edge.getBoundingClientRect()
     this.contextMenu.show([
+      { label: 'Insert node', action: { type: 'insert-node', edgeId } },
       { label: 'Delete edge', action: { type: 'delete-edge', edgeId } },
     ], x || bounds.left, y || bounds.bottom, edge)
   }
@@ -343,6 +360,19 @@ export class GraphEditor {
         this.selection.deleteEdge(action.edgeId)
         this.focusAddNode()
         break
+      case 'insert-node': {
+        const edge = this.graph.edges.find((e) => e.id === action.edgeId)
+        if (!edge) {
+          break
+        }
+        const node = this.graph.addNode()
+        this.graph.removeEdge(action.edgeId)
+        this.graph.addEdge(edge.sourceNodeId, node.id)
+        this.graph.addEdge(node.id, edge.targetNodeId)
+        this.canvas.render().catch(console.error)
+        this.focusAddNode()
+        break
+      }
       case 'add-node':
         this.graph.addNode(action.position)
         this.focusAddNode()

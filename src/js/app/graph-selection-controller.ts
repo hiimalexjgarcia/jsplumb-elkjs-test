@@ -19,6 +19,7 @@ export class GraphSelectionController {
     private readonly connectModeButton: HTMLButtonElement,
     private readonly editSelectedButton: HTMLButtonElement,
     private readonly deleteSelectedButton: HTMLButtonElement,
+    private readonly insertSelectedButton: HTMLButtonElement,
     private readonly actionStatus: HTMLSpanElement,
   ) {}
 
@@ -196,6 +197,24 @@ export class GraphSelectionController {
     this.connectModeButton.disabled = !hasNodeSelection
     this.editSelectedButton.disabled = !hasNodeSelection
     this.deleteSelectedButton.disabled = selection === undefined
+    this.insertSelectedButton.disabled = selection?.type !== 'edge'
+  }
+
+  insertSelectedEdge(): void {
+    if (this.selection?.type !== 'edge') {
+      return
+    }
+    const edgeId = this.selection.id
+    const edge = this.graph.edges.find((e) => e.id === edgeId)
+    if (!edge) {
+      return
+    }
+    const node = this.graph.addNode()
+    this.graph.removeEdge(edgeId)
+    this.graph.addEdge(edge.sourceNodeId, node.id)
+    this.graph.addEdge(node.id, edge.targetNodeId)
+    this.setSelection(undefined)
+    this.render()
   }
 
   private updateConnectModeStatus(): void {
