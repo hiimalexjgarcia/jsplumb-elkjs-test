@@ -1,5 +1,5 @@
 import type { Graph, GraphPosition } from '../graph/graph'
-import { isEditablePath, nodeFromPath, type GraphNodeElement } from './graph-dom'
+import { endpointFromPath, isEditablePath, nodeFromPath, type GraphNodeElement } from './graph-dom'
 
 /** Pointer travel (in CSS pixels) before a press turns into a drag. */
 const dragStartThresholdPx = 3
@@ -109,6 +109,11 @@ export class GraphNodeDragController {
       return
     }
     if (this.drag || isEditablePath(event.composedPath())) {
+      return
+    }
+    // Presses on a connection handle belong to the connection controller, not
+    // node dragging.
+    if (endpointFromPath(event.composedPath())) {
       return
     }
 

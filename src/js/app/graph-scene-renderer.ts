@@ -61,8 +61,8 @@ export class GraphSceneRenderer {
         if (!node) {
           node = this.createNode(id, label, position, interactions)
           this.nodeElements.set(id, node)
-        } else if (node.textContent !== label) {
-          node.textContent = label
+        } else if (node.getLabel() !== label) {
+          node.setLabel(label)
         }
 
         node.style.width = `${position.width}px`
@@ -98,7 +98,7 @@ export class GraphSceneRenderer {
   ): HTMLElementTagNameMap['graph-node'] {
     const node = document.createElement('graph-node')
     node.id = id
-    node.textContent = label
+    node.setLabel(label)
     node.style.left = `${position.x}px`
     node.style.top = `${position.y}px`
     node.style.width = `${position.width}px`

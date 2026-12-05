@@ -1,12 +1,15 @@
-import { newInstance, type Connection } from '@jsplumb/browser-ui'
-import type { Graph, GraphNode, GraphPosition } from '../graph/graph'
-import { graphNodeHeight, graphNodeWidth } from '../graph/node-geometry'
-import { GRAPH_ELEMENT_SELECTOR, isEditablePath, nodeFromPath } from './graph-dom'
+import type { Graph } from '../graph/graph'
+import { isEditablePath, nodeFromPath } from './graph-dom'
 
+/**
+ * Node-level interaction wiring: focus management and label edits.
+ *
+ * Connection endpoints used to be drawn and dragged by jsPlumb; they are now
+ * plain CSS dots (see `graph-connection-controller`). The toolkit-facing
+ * methods below remain as no-ops so the scene renderer and canvas keep a
+ * stable surface until the rest of jsPlumb is removed.
+ */
 export class GraphInteractionController {
-  private readonly toolkit
-  private readonly transientEdgeIds = new WeakMap<object, string>()
-  private eventsSuppressed = false
   private mounted = false
   private disposed = false
 
@@ -21,16 +24,7 @@ export class GraphInteractionController {
     private readonly container: HTMLDivElement,
     private readonly graph: Graph,
     private readonly nodeElements: Map<string, HTMLElementTagNameMap['graph-node']>,
-    private readonly render: () => Promise<void>,
-    private readonly canvasPointFromClient: (x: number, y: number) => GraphPosition | undefined,
-    private readonly addConnectedNode: (sourceId: string, position: GraphPosition) => Promise<GraphNode>,
-    private readonly onStatus: (message: string) => void = () => {},
-    private readonly onSelectNode: (nodeId: string) => void = () => {},
-  ) {
-    this.toolkit = newInstance({
-      container,
-    })
-  }
+  ) {}
 
   mount(): void {
     if (this.disposed) {
@@ -42,100 +36,25 @@ export class GraphInteractionController {
     this.mounted = true
     this.container.addEventListener('pointerdown', this.focusNodePointerDown, true)
     this.container.addEventListener('click', this.focusNodeClick, true)
-
-    this.toolkit.bind('connection', ({ connection, sourceId, targetId }) => {
-      if (this.eventsSuppressed) {
-        return
-      }
-
-      try {
-        const edge = this.graph.addEdge(sourceId, targetId)
-        this.transientEdgeIds.set(connection, edge.id)
-      } catch (error) {
-        this.toolkit.deleteConnection(connection)
-        this.onStatus(error instanceof Error ? error.message : 'That connection would create a cycle.')
-      }
-      this.requestRender()
-    })
-
-    this.toolkit.bind('connection:detach', ({ connection }) => {
-      if (this.eventsSuppressed) {
-        return
-      }
-
-      const edgeId = this.transientEdgeIds.get(connection)
-      if (edgeId) {
-        this.graph.removeEdge(edgeId)
-        this.requestRender()
-      }
-    })
-
-    this.toolkit.bind<Connection>('connection:abort', (connection, originalEvent) => {
-      if (this.eventsSuppressed || !originalEvent) {
-        return
-      }
-
-      this.createConnectedNodeAtDrop(connection, originalEvent).catch(console.error)
-    })
   }
 
   attachNode(node: HTMLElementTagNameMap['graph-node'], id: string): void {
-    const endpoint = this.toolkit.addEndpoint(node, {
-      source: true,
-      target: true,
-      maxConnections: -1,
-      anchor: 'Center',
-      endpoint: { type: 'Dot', options: { radius: 8, cssClass: 'graph-endpoint' } },
-      connectorOverlays: [{ type: 'Arrow', options: { location: 1 } }],
-    })
-    const updateEndpointEmphasis = (): void => {
-      requestAnimationFrame(() => {
-        if (node.matches(':hover, :focus-within')) {
-          endpoint.addClass('graph-endpoint-emphasized')
-        } else {
-          endpoint.removeClass('graph-endpoint-emphasized')
-        }
-      })
-    }
-
-    node.addEventListener('label-edit-start', () => endpoint.addClass('graph-endpoint-hidden'))
-    node.addEventListener('label-edit-end', () => {
-      endpoint.removeClass('graph-endpoint-hidden')
-      updateEndpointEmphasis()
-    })
-    node.addEventListener('pointerenter', updateEndpointEmphasis)
-    node.addEventListener('pointerleave', updateEndpointEmphasis)
-    node.addEventListener('focusin', updateEndpointEmphasis)
-    node.addEventListener('focusout', updateEndpointEmphasis)
     node.addEventListener('label-change', ({ detail }) => {
       this.graph.updateNodeLabel(id, detail.label)
     })
   }
 
   withEventsSuppressed<T>(action: () => T): T {
-    this.eventsSuppressed = true
-    try {
-      return action()
-    } finally {
-      this.eventsSuppressed = false
-    }
+    return action()
   }
 
-  deleteEveryConnection(): void {
-    this.toolkit.deleteEveryConnection()
-  }
+  deleteEveryConnection(): void {}
 
-  unmanageNode(node: HTMLElement): void {
-    this.toolkit.unmanage(node, true)
-  }
+  unmanageNode(_node: HTMLElement): void {}
 
-  revalidate(node: HTMLElement): void {
-    this.toolkit.revalidate(node)
-  }
+  revalidate(_node: HTMLElement): void {}
 
-  setZoom(zoom: number): void {
-    this.toolkit.setZoom(zoom, true)
-  }
+  setZoom(_zoom: number): void {}
 
   dispose(): void {
     if (this.disposed) {
@@ -144,61 +63,6 @@ export class GraphInteractionController {
     this.disposed = true
     this.container.removeEventListener('pointerdown', this.focusNodePointerDown, true)
     this.container.removeEventListener('click', this.focusNodeClick, true)
-    this.toolkit.destroy()
-  }
-
-  private requestRender(): void {
-    this.render().catch(console.error)
-  }
-
-  private async createConnectedNodeAtDrop(connection: Connection, event: Event): Promise<void> {
-    const point = this.getClientPoint(event)
-    if (!point || this.isOccupiedDropTarget(point.x, point.y)) {
-      return
-    }
-
-    const position = this.canvasPointFromClient(point.x, point.y)
-    if (!position) {
-      return
-    }
-
-    if (!this.graph.nodes.some(({ id }) => id === connection.sourceId)) {
-      throw new Error(`Cannot create a node for unknown source "${connection.sourceId}"`)
-    }
-
-    await this.addConnectedNode(connection.sourceId, {
-      x: Math.max(0, position.x - graphNodeWidth / 2),
-      y: Math.max(0, position.y - graphNodeHeight / 2),
-    }).then((node) => this.onSelectNode(node.id))
-  }
-
-  private getClientPoint(event: Event): { x: number; y: number } | undefined {
-    if (event instanceof MouseEvent) {
-      return { x: event.clientX, y: event.clientY }
-    }
-
-    if (typeof TouchEvent !== 'undefined' && event instanceof TouchEvent) {
-      const touch = event.changedTouches[0] ?? event.touches[0]
-      return touch ? { x: touch.clientX, y: touch.clientY } : undefined
-    }
-
-    return undefined
-  }
-
-  private isOccupiedDropTarget(clientX: number, clientY: number): boolean {
-    const overNode = Array.from(this.nodeElements.values()).some((node) => {
-      const bounds = node.getBoundingClientRect()
-      return clientX >= bounds.left
-        && clientX <= bounds.right
-        && clientY >= bounds.top
-        && clientY <= bounds.bottom
-    })
-    if (overNode) {
-      return true
-    }
-
-    const target = document.elementFromPoint(clientX, clientY)
-    return target !== null && (target.matches(GRAPH_ELEMENT_SELECTOR) || target.closest(GRAPH_ELEMENT_SELECTOR) !== null)
   }
 
   private focusNodeAtEvent(event: MouseEvent): void {

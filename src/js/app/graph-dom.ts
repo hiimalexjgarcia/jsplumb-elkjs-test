@@ -19,6 +19,14 @@ export function edgeFromPath(path: EventTarget[]): SVGPathElement | undefined {
   )
 }
 
+/** The connection handle (endpoint dot) on an event path, if any. */
+export function endpointFromPath(path: EventTarget[]): HTMLElement | undefined {
+  return path.find(
+    (target): target is HTMLElement =>
+      target instanceof HTMLElement && target.classList.contains('graph-endpoint'),
+  )
+}
+
 /** The graph-node element whose bounding box contains the given client point. */
 export function nodeAtPoint(container: ParentNode, x: number, y: number): GraphNodeElement | undefined {
   return Array.from(container.querySelectorAll<GraphNodeElement>('graph-node'))
