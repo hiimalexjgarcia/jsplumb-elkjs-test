@@ -1,6 +1,7 @@
 import type { Graph } from '../graph/graph'
 import { graphNodeHeight, graphNodeWidth } from '../graph/node-geometry'
 import type { GraphCanvas } from './graph-canvas'
+import { isEditablePath } from './graph-dom'
 
 export type GraphSelection =
   | { type: 'node'; id: string }
@@ -84,7 +85,7 @@ export class GraphSelectionController {
     node?: HTMLElementTagNameMap['graph-node'],
     edge?: SVGPathElement,
   ): void {
-    if (event.composedPath().some((target) => target instanceof HTMLInputElement)) {
+    if (isEditablePath(event.composedPath())) {
       return
     }
 

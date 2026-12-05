@@ -4,6 +4,11 @@ import { findFreeNodePosition, graphNodeHeight, graphNodeWidth } from '../graph/
 import type { Graph, GraphPosition } from '../graph/graph'
 import { GraphCanvas } from './graph-canvas'
 import { GraphSelectionController } from './graph-selection-controller'
+import { LongPressDetector } from './long-press-detector'
+import { edgeFromPath, isEditablePath, nodeAtPoint, nodeFromPath } from './graph-dom'
+
+/** How long the transient "Zoom N%" status stays before it is cleared. */
+const zoomStatusDurationMs = 1500
 
 type GraphEditorAction =
   | { type: 'edit-node'; nodeId: string }
@@ -39,77 +44,11 @@ export class GraphEditor {
   private mounted = false
   private listenerController?: AbortController
   private disposed = false
-  private longPressTimer?: number
-  private longPressStart?: { x: number; y: number }
-  private longPressPath: EventTarget[] = []
-  private longPressPointerId?: number
-  private longPressHandled = false
-  private tapMoved = false
   private statusTimer?: number
-
-  private readonly longPressPointerDown = (event: PointerEvent): void => {
-    if (event.pointerType !== 'touch') {
-      return
-    }
-    window.clearTimeout(this.longPressTimer)
-    // A second touch means a pinch/zoom gesture, not a long-press.
-    if (this.longPressStart) {
-      this.cancelLongPress()
-      return
-    }
-    this.longPressHandled = false
-    this.tapMoved = false
-    this.longPressPointerId = event.pointerId
-    this.longPressStart = { x: event.clientX, y: event.clientY }
-    this.longPressPath = event.composedPath()
-    this.longPressTimer = window.setTimeout(() => {
-      this.longPressTimer = undefined
-      if (!this.longPressStart || this.longPressPath.some((target) => target instanceof HTMLInputElement)) {
-        return
-      }
-      this.longPressHandled = true
-      this.showContextMenuAt(this.longPressPath, this.longPressStart.x, this.longPressStart.y)
-    }, 500)
-  }
-
-  private readonly longPressPointerMove = (event: PointerEvent): void => {
-    if (this.longPressTimer === undefined || !this.longPressStart) {
-      return
-    }
-    if (event.pointerId !== this.longPressPointerId) {
-      this.cancelLongPress()
-      return
-    }
-    const moved = Math.hypot(
-      event.clientX - this.longPressStart.x,
-      event.clientY - this.longPressStart.y,
-    ) > 10
-    if (moved) {
-      this.tapMoved = true
-      this.cancelLongPress()
-    }
-  }
-
-  private readonly longPressPointerUp = (event: PointerEvent): void => {
-    if (event.pointerId !== this.longPressPointerId) {
-      return
-    }
-    const handled = this.longPressHandled
-    const moved = this.tapMoved
-    const start = this.longPressStart
-    this.cancelLongPress()
-    // touch-action:none suppresses synthesized click events, so drive
-    // selection/connect from pointerup for touch taps.
-    if (event.pointerType === 'touch' && !handled && !moved && start) {
-      this.handleCanvasClick(event)
-    }
-  }
-
-  private readonly longPressPointerCancel = (event: PointerEvent): void => {
-    if (event.pointerId === this.longPressPointerId) {
-      this.cancelLongPress()
-    }
-  }
+  private readonly longPress = new LongPressDetector({
+    onLongPress: (path, x, y) => this.showContextMenuAt(path, x, y),
+    onTap: (event) => this.handleCanvasClick(event),
+  })
 
   constructor(
     root: HTMLElement,
@@ -163,30 +102,30 @@ export class GraphEditor {
     // click/long-press handlers (e.g. Connect-mode "tap empty area").
     this.viewport.addEventListener('contextmenu', (event) => this.showContextMenu(event), { signal: listeners.signal })
     this.viewport.addEventListener('click', (event) => this.handleCanvasClick(event), { signal: listeners.signal })
-    this.viewport.addEventListener('pointerdown', this.longPressPointerDown, { capture: true, signal: listeners.signal })
+    this.viewport.addEventListener('pointerdown', this.longPress.pointerDown, { capture: true, signal: listeners.signal })
     // The viewport captures the pointer during pan/pinch, so listen for
     // move/up/cancel at the document level to still cancel the long-press.
-    document.addEventListener('pointermove', this.longPressPointerMove, { capture: true, signal: listeners.signal })
-    document.addEventListener('pointerup', this.longPressPointerUp, { capture: true, signal: listeners.signal })
-    document.addEventListener('pointercancel', this.longPressPointerCancel, { capture: true, signal: listeners.signal })
+    document.addEventListener('pointermove', this.longPress.pointerMove, { capture: true, signal: listeners.signal })
+    document.addEventListener('pointerup', this.longPress.pointerUp, { capture: true, signal: listeners.signal })
+    document.addEventListener('pointercancel', this.longPress.pointerCancel, { capture: true, signal: listeners.signal })
     this.viewport.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter' && event.key !== ' ') {
         return
       }
 
       const path = event.composedPath()
-      if (path.some((target) => target instanceof HTMLInputElement)) {
+      if (isEditablePath(path)) {
         return
       }
 
-      const node = this.nodeFromPath(path)
+      const node = nodeFromPath(path)
       if (node) {
         event.preventDefault()
         this.showNodeContextMenu(node, 0, 0)
         return
       }
 
-      const edge = this.edgeFromPath(path)
+      const edge = edgeFromPath(path)
       if (edge) {
         event.preventDefault()
         this.showEdgeContextMenu(edge, 0, 0)
@@ -201,7 +140,7 @@ export class GraphEditor {
     this.editSelectedButton.addEventListener('click', () => this.selection.editSelection(), { signal: listeners.signal })
     this.deleteSelectedButton.addEventListener('click', () => {
       this.selection.deleteSelection()
-      this.addNodeButton.focus()
+      this.focusAddNode()
     }, { signal: listeners.signal })
     this.zoomInButton.addEventListener('click', () => this.canvas.zoomIn(), { signal: listeners.signal })
     this.zoomOutButton.addEventListener('click', () => this.canvas.zoomOut(), { signal: listeners.signal })
@@ -235,10 +174,7 @@ export class GraphEditor {
     // Ignore when typing in a field. composedPath() pierces shadow DOM, so
     // the edit <input> inside a graph-node is detected (event.target would be
     // retargeted to the host).
-    const path = event.composedPath()
-    if (path.some((entry) => entry instanceof HTMLInputElement
-      || entry instanceof HTMLTextAreaElement
-      || (entry instanceof HTMLElement && entry.isContentEditable))) {
+    if (isEditablePath(event.composedPath())) {
       return
     }
 
@@ -259,7 +195,7 @@ export class GraphEditor {
       case 'Backspace':
         event.preventDefault()
         this.selection.deleteSelection()
-        this.addNodeButton.focus()
+        this.focusAddNode()
         break
       case 'e':
       case 'E':
@@ -314,8 +250,7 @@ export class GraphEditor {
       return
     }
     this.disposed = true
-    window.clearTimeout(this.longPressTimer)
-    this.longPressTimer = undefined
+    this.longPress.dispose()
     window.clearTimeout(this.statusTimer)
     this.statusTimer = undefined
     this.listenerController?.abort()
@@ -324,7 +259,7 @@ export class GraphEditor {
   }
 
   private showContextMenu(event: MouseEvent): void {
-    if (this.longPressHandled) {
+    if (this.longPress.didHandleLongPress) {
       event.preventDefault()
       return
     }
@@ -334,8 +269,8 @@ export class GraphEditor {
   }
 
   private showContextMenuAt(path: EventTarget[], x: number, y: number): void {
-    const edge = this.edgeFromPath(path)
-    const node = this.nodeFromPath(path) ?? this.nodeAtPoint(x, y)
+    const edge = edgeFromPath(path)
+    const node = nodeFromPath(path) ?? nodeAtPoint(this.container, x, y)
 
     if (node) {
       this.showNodeContextMenu(node, x, y)
@@ -356,13 +291,6 @@ export class GraphEditor {
     }
   }
 
-  private cancelLongPress(): void {
-    window.clearTimeout(this.longPressTimer)
-    this.longPressTimer = undefined
-    this.longPressStart = undefined
-    this.longPressPointerId = undefined
-  }
-
   private setStatus(message: string): void {
     this.actionStatus.textContent = message
     window.clearTimeout(this.statusTimer)
@@ -376,7 +304,7 @@ export class GraphEditor {
         if (this.actionStatus.textContent === message) {
           this.actionStatus.textContent = ''
         }
-      }, 1500)
+      }, zoomStatusDurationMs)
     }
   }
 
@@ -409,15 +337,15 @@ export class GraphEditor {
         break
       case 'delete-node':
         this.selection.deleteNode(action.nodeId)
-        this.addNodeButton.focus()
+        this.focusAddNode()
         break
       case 'delete-edge':
         this.selection.deleteEdge(action.edgeId)
-        this.addNodeButton.focus()
+        this.focusAddNode()
         break
       case 'add-node':
         this.graph.addNode(action.position)
-        this.addNodeButton.focus()
+        this.focusAddNode()
         this.canvas.render().catch(console.error)
         break
     }
@@ -425,30 +353,12 @@ export class GraphEditor {
 
   private handleCanvasClick(event: MouseEvent): void {
     const path = event.composedPath()
-    const node = this.nodeFromPath(path) ?? this.nodeAtPoint(event.clientX, event.clientY)
-    const edge = this.edgeFromPath(path)
+    const node = nodeFromPath(path) ?? nodeAtPoint(this.container, event.clientX, event.clientY)
+    const edge = edgeFromPath(path)
     this.selection.handleCanvasClick(event, node, edge)
   }
 
-  private nodeFromPath(path: EventTarget[]): HTMLElementTagNameMap['graph-node'] | undefined {
-    return path.find(
-      (target): target is HTMLElementTagNameMap['graph-node'] =>
-        target instanceof HTMLElement && target.localName === 'graph-node',
-    )
-  }
-
-  private edgeFromPath(path: EventTarget[]): SVGPathElement | undefined {
-    return path.find(
-      (target): target is SVGPathElement =>
-        target instanceof SVGPathElement && target.dataset.edgeId !== undefined,
-    )
-  }
-
-  private nodeAtPoint(x: number, y: number): HTMLElementTagNameMap['graph-node'] | undefined {
-    return Array.from(this.container.querySelectorAll<HTMLElementTagNameMap['graph-node']>('graph-node'))
-      .find((node) => {
-        const bounds = node.getBoundingClientRect()
-        return x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom
-      })
+  private focusAddNode(): void {
+    this.addNodeButton.focus()
   }
 }
