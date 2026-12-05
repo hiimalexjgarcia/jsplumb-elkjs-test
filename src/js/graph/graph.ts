@@ -61,6 +61,22 @@ export class Graph {
   }
 
   private hasPath(startNodeId: string, goalNodeId: string): boolean {
+    return this.isReachable(startNodeId, goalNodeId, (id) =>
+      this.edges
+        .filter((edge) => edge.sourceNodeId === id)
+        .map((edge) => edge.targetNodeId))
+  }
+
+  /**
+   * Depth-first search from `startNodeId` to `goalNodeId`, expanding each node
+   * with `nextNodeIds`. Returns true when the goal is reachable (including when
+   * start and goal are the same node).
+   */
+  private isReachable(
+    startNodeId: string,
+    goalNodeId: string,
+    nextNodeIds: (nodeId: string) => string[],
+  ): boolean {
     if (startNodeId === goalNodeId) {
       return true
     }
@@ -76,10 +92,8 @@ export class Graph {
         continue
       }
       visited.add(current)
-      for (const edge of this.edges) {
-        if (edge.sourceNodeId === current) {
-          stack.push(edge.targetNodeId)
-        }
+      for (const nextId of nextNodeIds(current)) {
+        stack.push(nextId)
       }
     }
     return false
@@ -122,25 +136,10 @@ export class Graph {
     skipEdge: GraphEdge,
     outgoing: Map<string, GraphEdge[]>,
   ): boolean {
-    const visited = new Set<string>()
-    const stack: string[] = [startNodeId]
-    while (stack.length > 0) {
-      const current = stack.pop() as string
-      if (current === goalNodeId) {
-        return true
-      }
-      if (visited.has(current)) {
-        continue
-      }
-      visited.add(current)
-      for (const edge of outgoing.get(current) ?? []) {
-        if (edge === skipEdge) {
-          continue
-        }
-        stack.push(edge.targetNodeId)
-      }
-    }
-    return false
+    return this.isReachable(startNodeId, goalNodeId, (id) =>
+      (outgoing.get(id) ?? [])
+        .filter((edge) => edge !== skipEdge)
+        .map((edge) => edge.targetNodeId))
   }
 
   removeNode(id: string): void {

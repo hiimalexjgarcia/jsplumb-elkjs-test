@@ -2,10 +2,9 @@ import type { GraphEdge, GraphPosition } from '../graph/graph'
 import type { EdgeRoute, GraphLayout } from '../layout/elk-layout'
 import { interpolateEdgeRoutes } from '../rendering/edge-route-interpolation'
 import { updateEdgeRoutes } from '../rendering/svg-edge-renderer'
+import type { GraphNodeElement } from './graph-dom'
 
 const layoutAnimationDuration = 300
-
-type GraphNodeElement = HTMLElementTagNameMap['graph-node']
 
 export function getMovedConnectedNodeIds(
   connectedNodeIds: ReadonlySet<string>,

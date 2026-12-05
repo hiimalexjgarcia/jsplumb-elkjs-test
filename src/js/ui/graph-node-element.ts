@@ -4,6 +4,11 @@ interface LabelChangeDetail {
   label: string
 }
 
+/** Max gap between two taps that counts as a double-tap. */
+const doubleTapMaxIntervalMs = 320
+/** Max distance the finger may drift between the two taps. */
+const doubleTapMoveThresholdPx = 12
+
 class GraphNodeElement extends HTMLElement {
   private editingInput?: HTMLInputElement
   private lastTapTime = 0
@@ -63,7 +68,7 @@ class GraphNodeElement extends HTMLElement {
       }
       const now = performance.now()
       const moved = Math.hypot(event.clientX - this.lastTapX, event.clientY - this.lastTapY)
-      if (now - this.lastTapTime < 320 && moved < 12) {
+      if (now - this.lastTapTime < doubleTapMaxIntervalMs && moved < doubleTapMoveThresholdPx) {
         this.lastTapTime = 0
         this.startEditing()
         return
