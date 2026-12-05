@@ -5,8 +5,7 @@ import { isEditablePath, nodeFromPath } from './graph-dom'
  * Node-level interaction wiring: focus management and label edits.
  *
  * Connection endpoints are plain CSS dots (see `graph-connection-controller`).
- * jsPlumb has been fully removed; this controller owns focus and label edits
- * only.
+ * This controller owns focus and label edits only.
  */
 export class GraphInteractionController {
   private mounted = false
