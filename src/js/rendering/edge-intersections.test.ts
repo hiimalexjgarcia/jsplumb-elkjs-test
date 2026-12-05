@@ -21,6 +21,19 @@ describe('computeEdgeCrossings', () => {
     expect(crossings.get('b')?.[0].point).toEqual({ x: 5, y: 5 })
   })
 
+  it('places the crossing at the true intersection (asymmetric)', () => {
+    const routes = [
+      route('a', [{ x: 0, y: 0 }, { x: 10, y: 0 }]),
+      route('b', [{ x: 2, y: -5 }, { x: 2, y: 5 }]),
+    ]
+
+    const crossings = computeEdgeCrossings(routes)
+
+    // Intersection is (2, 0): under t=0.2, over u=0.5.
+    expect(crossings.get('b')?.[0].point).toEqual({ x: 2, y: 0 })
+    expect(crossings.get('b')?.[0].t).toBeCloseTo(0.5)
+  })
+
   it('ignores edges that share an endpoint (no proper crossing)', () => {
     const routes = [
       route('a', [{ x: 0, y: 0 }, { x: 10, y: 0 }]),

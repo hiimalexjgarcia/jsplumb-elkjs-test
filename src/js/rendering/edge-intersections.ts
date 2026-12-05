@@ -60,11 +60,11 @@ export function computeEdgeCrossings(routes: EdgeRoute[]): Map<string, EdgeCross
                 continue
               }
               const point = {
-                x: overSection[b].x + (overSection[b + 1].x - overSection[b].x) * hit.t,
-                y: overSection[b].y + (overSection[b + 1].y - overSection[b].y) * hit.t,
+                x: overSection[b].x + (overSection[b + 1].x - overSection[b].x) * hit.u,
+                y: overSection[b].y + (overSection[b + 1].y - overSection[b].y) * hit.u,
               }
               const list = crossings.get(over.id) ?? []
-              list.push({ sectionIndex: sj, segmentIndex: b, t: hit.t, point })
+              list.push({ sectionIndex: sj, segmentIndex: b, t: hit.u, point })
               crossings.set(over.id, list)
             }
           }
