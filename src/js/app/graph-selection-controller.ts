@@ -189,6 +189,9 @@ export class GraphSelectionController {
     this.connectModeButton.setAttribute('aria-pressed', String(this.connectMode))
     this.connectModeButton.classList.toggle('btn-primary', this.connectMode)
     this.connectModeButton.classList.toggle('btn-outline-primary', !this.connectMode)
+    // Expose connect mode on the container so touch layouts can reveal the
+    // (otherwise non-interactive) endpoints only while connecting.
+    this.container.classList.toggle('graph-connect-mode', this.connectMode)
     this.actionStatus.textContent = this.connectMode
       ? this.connectSourceId
         ? 'Tap a target node or empty area.'
