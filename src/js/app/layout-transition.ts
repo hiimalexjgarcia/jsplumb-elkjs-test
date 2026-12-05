@@ -49,7 +49,6 @@ export class LayoutTransition {
     startPositions: Map<string, GraphPosition>,
     startRoutes: EdgeRoute[],
     layout: GraphLayout,
-    revalidate: (node: HTMLElement) => void,
   ): void {
     const movingConnectedNodeIds = getMovedConnectedNodeIds(
       connectedNodeIds,
@@ -66,13 +65,13 @@ export class LayoutTransition {
     }).filter((entry): entry is NonNullable<typeof entry> => entry !== undefined)
 
     if (movingNodes.length === 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      this.setNodePositions(layout, nodeElements, revalidate)
+      this.setNodePositions(layout, nodeElements)
       updateEdgeRoutes(svg, layout.edges, layout.width, layout.height)
       this.currentRoutes = layout.edges
       return
     }
 
-    this.setNodePositions(layout, nodeElements, revalidate, movingConnectedNodeIds)
+    this.setNodePositions(layout, nodeElements, movingConnectedNodeIds)
     const startedAt = performance.now()
     const animationWidth = Math.max(Number(svg.getAttribute('width')) || 0, layout.width)
     const animationHeight = Math.max(Number(svg.getAttribute('height')) || 0, layout.height)
@@ -89,7 +88,6 @@ export class LayoutTransition {
       movingNodes.forEach(({ node, start, target }) => {
         node.style.left = `${start.x + (target.x - start.x) * easedProgress}px`
         node.style.top = `${start.y + (target.y - start.y) * easedProgress}px`
-        revalidate(node)
       })
 
       this.currentRoutes = interpolateEdgeRoutes(
@@ -106,7 +104,6 @@ export class LayoutTransition {
         movingNodes.forEach(({ node, target }) => {
           node.style.left = `${target.x}px`
           node.style.top = `${target.y}px`
-          revalidate(node)
         })
         updateEdgeRoutes(svg, layout.edges, layout.width, layout.height)
         this.currentRoutes = layout.edges
@@ -119,7 +116,6 @@ export class LayoutTransition {
   private setNodePositions(
     layout: GraphLayout,
     nodeElements: Map<string, GraphNodeElement>,
-    revalidate: (node: HTMLElement) => void,
     excludedNodeIds?: ReadonlySet<string>,
   ): void {
     layout.nodes.forEach((position, id) => {
@@ -137,7 +133,6 @@ export class LayoutTransition {
       if (node.style.left !== left || node.style.top !== top) {
         node.style.left = left
         node.style.top = top
-        revalidate(node)
       }
     })
   }

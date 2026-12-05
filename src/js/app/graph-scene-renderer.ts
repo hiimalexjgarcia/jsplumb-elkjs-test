@@ -44,11 +44,9 @@ export class GraphSceneRenderer {
   sync(graph: Graph, layout: GraphLayout, interactions: GraphInteractionController): boolean {
     let firstRender = false
     interactions.withEventsSuppressed(() => {
-      interactions.deleteEveryConnection()
       const currentNodeIds = new Set(graph.nodes.map(({ id }) => id))
       this.nodeElements.forEach((node, id) => {
         if (!currentNodeIds.has(id)) {
-          interactions.unmanageNode(node)
           node.remove()
           this.nodeElements.delete(id)
         }

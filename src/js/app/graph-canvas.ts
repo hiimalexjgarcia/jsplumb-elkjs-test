@@ -169,10 +169,7 @@ export class GraphCanvas {
       startPositions,
       startRoutes,
       layout,
-      (node) => this.interactions.revalidate(node),
     )
-    // New edge lines are created asynchronously by the transition, so mark
-    // immediately (existing lines) and again next frame (newly created lines).
     this.scene.markRedundantEdges(redundantIds)
     requestAnimationFrame(() => this.scene.markRedundantEdges(redundantIds))
   }

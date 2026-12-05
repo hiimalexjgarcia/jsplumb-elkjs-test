@@ -4,10 +4,9 @@ import { isEditablePath, nodeFromPath } from './graph-dom'
 /**
  * Node-level interaction wiring: focus management and label edits.
  *
- * Connection endpoints used to be drawn and dragged by jsPlumb; they are now
- * plain CSS dots (see `graph-connection-controller`). The toolkit-facing
- * methods below remain as no-ops so the scene renderer and canvas keep a
- * stable surface until the rest of jsPlumb is removed.
+ * Connection endpoints are plain CSS dots (see `graph-connection-controller`).
+ * jsPlumb has been fully removed; this controller owns focus and label edits
+ * only.
  */
 export class GraphInteractionController {
   private mounted = false
@@ -47,14 +46,6 @@ export class GraphInteractionController {
   withEventsSuppressed<T>(action: () => T): T {
     return action()
   }
-
-  deleteEveryConnection(): void {}
-
-  unmanageNode(_node: HTMLElement): void {}
-
-  revalidate(_node: HTMLElement): void {}
-
-  setZoom(_zoom: number): void {}
 
   dispose(): void {
     if (this.disposed) {
