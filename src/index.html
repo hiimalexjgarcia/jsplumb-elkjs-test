@@ -10,35 +10,48 @@
     <main id="graph-editor" role="application" aria-label="Graph editor workspace">
       <a href="#graph-viewport" class="visually-hidden-focusable">Skip to graph canvas</a>
       <div class="d-flex align-items-center gap-2 m-3 graph-toolbar" role="toolbar" aria-label="Graph editor controls">
-        <button id="add-node" class="btn btn-sm btn-primary" type="button" aria-label="Add node" title="Add node">
+        <button id="add-node" class="btn btn-sm btn-primary" type="button" aria-label="Add node" aria-keyshortcuts="N" title="Add node (N)">
           <i class="bi bi-plus-lg" aria-hidden="true"></i>
         </button>
-        <button id="show-graph" class="btn btn-sm btn-secondary" type="button" aria-label="Show graph" title="Show graph">
+        <button id="show-graph" class="btn btn-sm btn-secondary" type="button" aria-label="Show graph" aria-keyshortcuts="G" title="Show graph (G)">
           <i class="bi bi-braces" aria-hidden="true"></i>
         </button>
-        <button id="connect-mode" class="btn btn-sm btn-outline-primary" type="button" aria-pressed="false" aria-label="Connect" title="Connect" disabled>
+        <button id="connect-mode" class="btn btn-sm btn-outline-primary" type="button" aria-pressed="false" aria-label="Connect" aria-keyshortcuts="C" title="Connect (C)" disabled>
           <i class="bi bi-link-45deg" aria-hidden="true"></i>
         </button>
-        <button id="edit-selected" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Edit selected" title="Edit selected" disabled>
+        <button id="edit-selected" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Edit selected" aria-keyshortcuts="E" title="Edit selected (E)" disabled>
           <i class="bi bi-pencil" aria-hidden="true"></i>
         </button>
-        <button id="delete-selected" class="btn btn-sm btn-outline-danger" type="button" aria-label="Delete selected" title="Delete selected" disabled>
+        <button id="delete-selected" class="btn btn-sm btn-outline-danger" type="button" aria-label="Delete selected" aria-keyshortcuts="Delete" title="Delete selected (Delete)" disabled>
           <i class="bi bi-trash" aria-hidden="true"></i>
         </button>
         <div class="btn-group" role="group" aria-label="Graph zoom">
-          <button id="zoom-out" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Zoom out" title="Zoom out">
+          <button id="zoom-out" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Zoom out" aria-keyshortcuts="-" title="Zoom out (-)">
             <i class="bi bi-dash-lg" aria-hidden="true"></i>
           </button>
-          <button id="fit-graph" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Fit graph" title="Fit graph">
+          <button id="fit-graph" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Fit graph" aria-keyshortcuts="F" title="Fit graph (F)">
             <i class="bi bi-arrows-fullscreen" aria-hidden="true"></i>
           </button>
-          <button id="zoom-in" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Zoom in" title="Zoom in">
+          <button id="zoom-in" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Zoom in" aria-keyshortcuts="+" title="Zoom in (+)">
             <i class="bi bi-plus-lg" aria-hidden="true"></i>
           </button>
         </div>
       </div>
       <div class="graph-status-row">
         <span id="graph-action-status" class="small text-secondary" role="status" aria-live="polite"></span>
+      </div>
+      <div id="graph-shortcuts" class="graph-shortcuts" role="dialog" aria-label="Keyboard shortcuts" hidden>
+        <ul class="graph-shortcuts__list">
+          <li><kbd>N</kbd> Add node</li>
+          <li><kbd>Delete</kbd> Delete selection</li>
+          <li><kbd>E</kbd> Edit selected</li>
+          <li><kbd>C</kbd> Connect mode</li>
+          <li><kbd>F</kbd> Fit graph</li>
+          <li><kbd>+</kbd> / <kbd>-</kbd> Zoom in / out</li>
+          <li><kbd>G</kbd> Show graph</li>
+          <li><kbd>Esc</kbd> Clear selection</li>
+          <li><kbd>?</kbd> Toggle this help</li>
+        </ul>
       </div>
       <div id="graph-viewport" class="graph-viewport" role="region" aria-label="Graph workspace">
         <div id="graph-surface" class="graph-surface">

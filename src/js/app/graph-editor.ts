@@ -192,11 +192,7 @@ export class GraphEditor {
       }
     }, { signal: listeners.signal })
 
-    this.addNodeButton.addEventListener('click', () => {
-      const occupied = this.graph.nodes.flatMap(({ position }) => position ? [position] : [])
-      this.graph.addNode(findFreeNodePosition(occupied, this.container.clientWidth))
-      this.canvas.render().catch(console.error)
-    }, { signal: listeners.signal })
+    this.addNodeButton.addEventListener('click', () => this.addNode(), { signal: listeners.signal })
 
     this.connectModeButton.addEventListener('click', () => {
       this.selection.toggleConnectMode()
@@ -212,12 +208,104 @@ export class GraphEditor {
       this.canvas.fitToScreen()
     }, { signal: listeners.signal })
 
-    this.showGraphButton.addEventListener('click', () => {
-      this.graphDump.textContent = JSON.stringify(this.graph, null, 2)
-      this.graphModal.show()
-    }, { signal: listeners.signal })
+    this.showGraphButton.addEventListener('click', () => this.showGraph(), { signal: listeners.signal })
+
+    document.addEventListener('keydown', (event) => this.handleGlobalKeydown(event), { signal: listeners.signal })
 
     this.canvas.mount()
+  }
+
+  private addNode(): void {
+    const occupied = this.graph.nodes.flatMap(({ position }) => position ? [position] : [])
+    this.graph.addNode(findFreeNodePosition(occupied, this.container.clientWidth))
+    this.canvas.render().catch(console.error)
+  }
+
+  private showGraph(): void {
+    this.graphDump.textContent = JSON.stringify(this.graph, null, 2)
+    this.graphModal.show()
+  }
+
+  private handleGlobalKeydown(event: KeyboardEvent): void {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) {
+      return
+    }
+
+    // Ignore when typing in a field. composedPath() pierces shadow DOM, so
+    // the edit <input> inside a graph-node is detected (event.target would be
+    // retargeted to the host).
+    const path = event.composedPath()
+    if (path.some((entry) => entry instanceof HTMLInputElement
+      || entry instanceof HTMLTextAreaElement
+      || (entry instanceof HTMLElement && entry.isContentEditable))) {
+      return
+    }
+
+    // Do not hijack keys while the modal or context menu is open; they own
+    // their own keyboard handling (Escape, arrows, etc.).
+    if (document.querySelector('#graph-modal.show')
+      || document.querySelector('.dropdown-menu[role="menu"]:not([hidden])')) {
+      return
+    }
+
+    switch (event.key) {
+      case 'n':
+      case 'N':
+        event.preventDefault()
+        this.addNode()
+        break
+      case 'Delete':
+      case 'Backspace':
+        event.preventDefault()
+        this.selection.deleteSelection()
+        this.addNodeButton.focus()
+        break
+      case 'e':
+      case 'E':
+        event.preventDefault()
+        this.selection.editSelection()
+        break
+      case 'c':
+      case 'C':
+        event.preventDefault()
+        this.selection.toggleConnectMode()
+        break
+      case 'f':
+      case 'F':
+        event.preventDefault()
+        this.canvas.fitToScreen()
+        break
+      case '+':
+      case '=':
+        event.preventDefault()
+        this.canvas.zoomIn()
+        break
+      case '-':
+        event.preventDefault()
+        this.canvas.zoomOut()
+        break
+      case 'g':
+      case 'G':
+        event.preventDefault()
+        this.showGraph()
+        break
+      case 'Escape':
+        this.selection.clear()
+        break
+      case '?':
+        event.preventDefault()
+        this.toggleShortcuts()
+        break
+      default:
+        break
+    }
+  }
+
+  private toggleShortcuts(): void {
+    const panel = document.getElementById('graph-shortcuts')
+    if (panel) {
+      panel.hidden = !panel.hidden
+    }
   }
 
   dispose(): void {
