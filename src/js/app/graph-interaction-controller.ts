@@ -29,7 +29,6 @@ export class GraphInteractionController {
   ) {
     this.toolkit = newInstance({
       container,
-      elementsDraggable: true,
     })
   }
 
@@ -77,15 +76,6 @@ export class GraphInteractionController {
       }
 
       this.createConnectedNodeAtDrop(connection, originalEvent).catch(console.error)
-    })
-
-    this.toolkit.bind('drag:stop', ({ el }) => {
-      if (el instanceof HTMLElement && el.localName === 'graph-node') {
-        this.graph.updateNodePosition(el.id, {
-          x: el.offsetLeft,
-          y: el.offsetTop,
-        })
-      }
     })
   }
 
@@ -137,10 +127,6 @@ export class GraphInteractionController {
 
   unmanageNode(node: HTMLElement): void {
     this.toolkit.unmanage(node, true)
-  }
-
-  setDraggable(node: HTMLElement, draggable: boolean): void {
-    this.toolkit.setDraggable(node, draggable)
   }
 
   revalidate(node: HTMLElement): void {

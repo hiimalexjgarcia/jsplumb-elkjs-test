@@ -69,7 +69,7 @@ export class GraphSceneRenderer {
         node.style.height = `${position.height}px`
         node.setAttribute('role', 'button')
         node.setAttribute('aria-label', `Node: ${label}`)
-        interactions.setDraggable(node, !connectedNodeIds.has(id))
+        node.classList.toggle('graph-node-draggable', !connectedNodeIds.has(id))
       })
 
       if (!this.renderedEdges) {

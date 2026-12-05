@@ -141,6 +141,15 @@ graph-node.graph-node-selected {
     outline-offset: 2px;
 }
 
+/* Only isolated nodes can be dragged; connected nodes are laid out and locked. */
+graph-node.graph-node-draggable {
+    cursor: grab;
+}
+
+graph-node.graph-node-dragging {
+    cursor: grabbing;
+}
+
 /* Touch polish: no tap flash, no long-press callout, no text selection
    while panning/dragging the canvas. */
 #graph-canvas,

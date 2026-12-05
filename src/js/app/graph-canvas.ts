@@ -1,6 +1,7 @@
 import type { Graph, GraphNode, GraphPosition } from '../graph/graph'
 import { layoutGraph } from '../layout/elk-layout'
 import { GraphInteractionController } from './graph-interaction-controller'
+import { GraphNodeDragController } from './graph-node-drag-controller'
 import { LayoutTransition } from './layout-transition'
 import { GraphViewportController } from './graph-viewport-controller'
 import { GraphSceneRenderer } from './graph-scene-renderer'
@@ -8,6 +9,7 @@ import { GraphSceneRenderer } from './graph-scene-renderer'
 export class GraphCanvas {
   private readonly scene: GraphSceneRenderer
   private readonly interactions: GraphInteractionController
+  private readonly dragController: GraphNodeDragController
   private readonly transition: LayoutTransition
   private readonly viewportController: GraphViewportController
   private renderGeneration = 0
@@ -42,6 +44,15 @@ export class GraphCanvas {
       (message) => this.onStatus(message),
       (nodeId) => this.onSelectNode(nodeId),
     )
+    this.dragController = new GraphNodeDragController(
+      container,
+      graph,
+      {
+        getZoom: () => this.viewportController.currentZoom,
+        onCommit: (id, position) => this.graph.updateNodePosition(id, position),
+        suppressClick: () => this.viewportController.suppressClickOnce(),
+      },
+    )
     this.transition = new LayoutTransition()
   }
 
@@ -55,6 +66,7 @@ export class GraphCanvas {
     this.mounted = true
     this.viewportController.mount()
     this.interactions.mount()
+    this.dragController.mount()
     this.render().catch(console.error)
   }
 
@@ -67,6 +79,7 @@ export class GraphCanvas {
     this.transition.cancel()
     this.viewportController.dispose()
     this.interactions.dispose()
+    this.dragController.dispose()
     this.scene.dispose()
   }
 
