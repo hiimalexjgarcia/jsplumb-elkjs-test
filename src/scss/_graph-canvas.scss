@@ -42,13 +42,16 @@ graph-node:focus {
     opacity: 0;
     transition: opacity 150ms ease;
     stroke: transparent;
-    stroke-width: 28px;
+    /* Keep the grab area close to the visible dot (radius 8) so the node
+       center stays draggable; touch gets a larger area via the coarse
+       pointer rules below. */
+    stroke-width: 16px;
     pointer-events: stroke;
 }
 
 .graph-endpoint circle {
     stroke: transparent;
-    stroke-width: 28px;
+    stroke-width: 16px;
     pointer-events: stroke;
 }
 
@@ -56,8 +59,8 @@ graph-node:focus {
     position: absolute;
     top: 50%;
     left: 50%;
-    width: 44px;
-    height: 44px;
+    width: 20px;
+    height: 20px;
     content: "";
     transform: translate(-50%, -50%);
 }
@@ -168,6 +171,7 @@ graph-node,
     .graph-toolbar .btn {
         flex: 0 0 auto;
         white-space: nowrap;
+        min-width: 44px;
         min-height: 44px;
         --bs-btn-font-size: 1rem;
         --bs-btn-padding-y: 0.5rem;
@@ -252,6 +256,12 @@ graph-node,
 
 /* Dark mode support */
 @media (prefers-color-scheme: dark) {
+    html,
+    body {
+        background-color: #212529;
+        color: #f8f9fa;
+    }
+
     .graph-viewport {
         border-color: #495057;
         background-color: #212529;
@@ -345,6 +355,8 @@ graph-node,
 
     .graph-viewport {
         min-height: 0;
-        height: calc(100dvh - 4.75rem);
+        /* Leave room for the toolbar and status row so the page does not
+           scroll vertically on short landscape screens. */
+        height: calc(100dvh - 6.5rem);
     }
 }
