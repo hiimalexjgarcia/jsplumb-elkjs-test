@@ -44,6 +44,7 @@ export class GraphEditor {
   private longPressPointerId?: number
   private longPressHandled = false
   private tapMoved = false
+  private statusTimer?: number
 
   private readonly longPressPointerDown = (event: PointerEvent): void => {
     if (event.pointerType !== 'touch') {
@@ -130,9 +131,7 @@ export class GraphEditor {
       graph,
       requireElement(root, '#graph-viewport'),
       requireElement(root, '#graph-surface'),
-      (message) => {
-        this.actionStatus.textContent = message
-      },
+      (message) => this.setStatus(message),
     )
     this.selection = new GraphSelectionController(
       this.container,
@@ -198,7 +197,10 @@ export class GraphEditor {
       this.selection.toggleConnectMode()
     }, { signal: listeners.signal })
     this.editSelectedButton.addEventListener('click', () => this.selection.editSelection(), { signal: listeners.signal })
-    this.deleteSelectedButton.addEventListener('click', () => this.selection.deleteSelection(), { signal: listeners.signal })
+    this.deleteSelectedButton.addEventListener('click', () => {
+      this.selection.deleteSelection()
+      this.addNodeButton.focus()
+    }, { signal: listeners.signal })
     this.zoomInButton.addEventListener('click', () => this.canvas.zoomIn(), { signal: listeners.signal })
     this.zoomOutButton.addEventListener('click', () => this.canvas.zoomOut(), { signal: listeners.signal })
     this.fitGraphButton.addEventListener('click', () => {
@@ -220,6 +222,8 @@ export class GraphEditor {
     this.disposed = true
     window.clearTimeout(this.longPressTimer)
     this.longPressTimer = undefined
+    window.clearTimeout(this.statusTimer)
+    this.statusTimer = undefined
     this.listenerController?.abort()
     this.contextMenu.dispose()
     this.canvas.dispose()
@@ -263,6 +267,23 @@ export class GraphEditor {
     this.longPressTimer = undefined
     this.longPressStart = undefined
     this.longPressPointerId = undefined
+  }
+
+  private setStatus(message: string): void {
+    this.actionStatus.textContent = message
+    window.clearTimeout(this.statusTimer)
+    this.statusTimer = undefined
+    // Zoom feedback is transient: clear it after a short delay so it does not
+    // linger and mask the latest action status. Only clear if the zoom message
+    // is still the current status (a newer action may have replaced it).
+    if (message.startsWith('Zoom ')) {
+      this.statusTimer = window.setTimeout(() => {
+        this.statusTimer = undefined
+        if (this.actionStatus.textContent === message) {
+          this.actionStatus.textContent = ''
+        }
+      }, 1500)
+    }
   }
 
   private showNodeContextMenu(node: HTMLElementTagNameMap['graph-node'], x: number, y: number): void {
