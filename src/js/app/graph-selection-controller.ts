@@ -179,7 +179,9 @@ export class GraphSelectionController {
         'graph-edge-selected',
         selection?.type === 'edge' && selection.id === edge.dataset.edgeId,
       ))
-    this.editSelectedButton.disabled = selection?.type !== 'node'
+    const hasNodeSelection = selection?.type === 'node'
+    this.connectModeButton.disabled = !hasNodeSelection
+    this.editSelectedButton.disabled = !hasNodeSelection
     this.deleteSelectedButton.disabled = selection === undefined
   }
 
