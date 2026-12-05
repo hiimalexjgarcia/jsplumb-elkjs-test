@@ -203,18 +203,22 @@ graph-node,
     }
 }
 
-/* Prevent the status span from changing the toolbar height when it
-   gains or loses text. The height is anchored to the btn-sm line
-   so the row never reflows. */
-#graph-action-status {
-    line-height: var(--bs-btn-line-height, 1.5);
-    min-height: calc(
-        (var(--bs-btn-font-size, 0.875rem) * var(--bs-btn-line-height, 1.5))
-        + (var(--bs-btn-padding-y, 0.25rem) * 2)
-        + (var(--bs-border-width, 1px) * 2)
-    );
-    display: inline-flex;
+/* Status lives on its own row so feedback is always visible and never
+   reflows the toolbar. The row reserves a single line so the canvas does
+   not shift when text appears or clears. */
+.graph-status-row {
+    min-height: 1.5rem;
+    padding: 0 1rem 0.5rem;
+    display: flex;
     align-items: center;
+}
+
+#graph-action-status {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    display: block;
 }
 
 /* Skip link for keyboard navigation */

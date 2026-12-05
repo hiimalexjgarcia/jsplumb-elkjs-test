@@ -10,22 +10,34 @@
     <main id="graph-editor" role="application" aria-label="Graph editor workspace">
       <a href="#graph-viewport" class="visually-hidden-focusable">Skip to graph canvas</a>
       <div class="d-flex align-items-center gap-2 m-3 graph-toolbar" role="toolbar" aria-label="Graph editor controls">
-        <button id="add-node" class="btn btn-sm btn-primary" type="button">Add node</button>
-        <button id="show-graph" class="btn btn-sm btn-secondary" type="button">Show graph</button>
-        <button id="connect-mode" class="btn btn-sm btn-outline-primary" type="button" aria-pressed="false">
-          Connect
+        <button id="add-node" class="btn btn-sm btn-primary" type="button" aria-label="Add node" title="Add node">
+          <i class="bi bi-plus-lg" aria-hidden="true"></i>
         </button>
-        <button id="edit-selected" class="btn btn-sm btn-outline-secondary" type="button" disabled>
-          Edit selected
+        <button id="show-graph" class="btn btn-sm btn-secondary" type="button" aria-label="Show graph" title="Show graph">
+          <i class="bi bi-braces" aria-hidden="true"></i>
         </button>
-        <button id="delete-selected" class="btn btn-sm btn-outline-danger" type="button" disabled>
-          Delete selected
+        <button id="connect-mode" class="btn btn-sm btn-outline-primary" type="button" aria-pressed="false" aria-label="Connect" title="Connect">
+          <i class="bi bi-link-45deg" aria-hidden="true"></i>
+        </button>
+        <button id="edit-selected" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Edit selected" title="Edit selected" disabled>
+          <i class="bi bi-pencil" aria-hidden="true"></i>
+        </button>
+        <button id="delete-selected" class="btn btn-sm btn-outline-danger" type="button" aria-label="Delete selected" title="Delete selected" disabled>
+          <i class="bi bi-trash" aria-hidden="true"></i>
         </button>
         <div class="btn-group" role="group" aria-label="Graph zoom">
-          <button id="zoom-out" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Zoom out">−</button>
-          <button id="fit-graph" class="btn btn-sm btn-outline-secondary" type="button">Fit</button>
-          <button id="zoom-in" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Zoom in">+</button>
+          <button id="zoom-out" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Zoom out" title="Zoom out">
+            <i class="bi bi-dash-lg" aria-hidden="true"></i>
+          </button>
+          <button id="fit-graph" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Fit graph" title="Fit graph">
+            <i class="bi bi-arrows-fullscreen" aria-hidden="true"></i>
+          </button>
+          <button id="zoom-in" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Zoom in" title="Zoom in">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+          </button>
         </div>
+      </div>
+      <div class="graph-status-row">
         <span id="graph-action-status" class="small text-secondary" role="status" aria-live="polite"></span>
       </div>
       <div id="graph-viewport" class="graph-viewport" role="region" aria-label="Graph workspace">

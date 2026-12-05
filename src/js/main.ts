@@ -1,5 +1,6 @@
 import './ui/graph-node-element'
 import 'bootstrap/dist/css/bootstrap.css'
+import 'bootstrap-icons/font/bootstrap-icons.css'
 import '../scss/styles.scss'
 import { GraphEditor } from './app/graph-editor'
 import { sampleGraph } from './fixtures/sample-graph'
