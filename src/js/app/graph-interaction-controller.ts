@@ -1,6 +1,7 @@
 import { newInstance, type Connection } from '@jsplumb/browser-ui'
 import type { Graph, GraphNode, GraphPosition } from '../graph/graph'
 import { graphNodeHeight, graphNodeWidth } from '../graph/node-geometry'
+import { GRAPH_ELEMENT_SELECTOR, isEditablePath, nodeFromPath } from './graph-dom'
 
 export class GraphInteractionController {
   private readonly toolkit
@@ -199,7 +200,6 @@ export class GraphInteractionController {
   }
 
   private isOccupiedDropTarget(clientX: number, clientY: number): boolean {
-    const selectors = 'graph-node, .graph-endpoint, .graph-edges path[data-edge-id]'
     const overNode = Array.from(this.nodeElements.values()).some((node) => {
       const bounds = node.getBoundingClientRect()
       return clientX >= bounds.left
@@ -212,20 +212,16 @@ export class GraphInteractionController {
     }
 
     const target = document.elementFromPoint(clientX, clientY)
-    return target !== null && (target.matches(selectors) || target.closest(selectors) !== null)
+    return target !== null && (target.matches(GRAPH_ELEMENT_SELECTOR) || target.closest(GRAPH_ELEMENT_SELECTOR) !== null)
   }
 
   private focusNodeAtEvent(event: MouseEvent): void {
     const path = event.composedPath()
-    if (path.some((target) => target instanceof HTMLInputElement)) {
+    if (isEditablePath(path)) {
       return
     }
 
-    const nodeFromPath = path.find(
-      (target): target is HTMLElementTagNameMap['graph-node'] =>
-        target instanceof HTMLElement && target.localName === 'graph-node',
-    )
-    const node = nodeFromPath ?? Array.from(this.nodeElements.values()).find((candidate) => {
+    const node = nodeFromPath(path) ?? Array.from(this.nodeElements.values()).find((candidate) => {
       const bounds = candidate.getBoundingClientRect()
       return event.clientX >= bounds.left
         && event.clientX <= bounds.right

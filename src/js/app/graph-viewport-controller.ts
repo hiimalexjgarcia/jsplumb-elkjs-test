@@ -15,6 +15,10 @@ interface PinchStart {
 const minimumZoom = 0.25
 const maximumZoom = 2.5
 const minimumTouchFitZoom = 0.55
+const wheelZoomFactor = 1.1
+const buttonZoomFactor = 1.2
+const fitViewportPadding = 24
+const panMoveThresholdPx = 8
 
 export class GraphViewportController {
   private readonly pointers = new Map<number, PointerPosition>()
@@ -51,7 +55,7 @@ export class GraphViewportController {
   private readonly wheelListener = (event: WheelEvent): void => {
     if (event.ctrlKey || event.metaKey) {
       event.preventDefault()
-      this.zoomAt(this.zoom * (event.deltaY < 0 ? 1.1 : 1 / 1.1), event.clientX, event.clientY)
+      this.zoomAt(this.zoom * (event.deltaY < 0 ? wheelZoomFactor : 1 / wheelZoomFactor), event.clientX, event.clientY)
     }
   }
   private readonly resizeListener = (): void => this.updateSurfaceSize()
@@ -135,11 +139,11 @@ export class GraphViewportController {
   }
 
   zoomIn(): void {
-    this.zoomAt(this.zoom * 1.2, this.viewportCenterX(), this.viewportCenterY())
+    this.zoomAt(this.zoom * buttonZoomFactor, this.viewportCenterX(), this.viewportCenterY())
   }
 
   zoomOut(): void {
-    this.zoomAt(this.zoom / 1.2, this.viewportCenterX(), this.viewportCenterY())
+    this.zoomAt(this.zoom / buttonZoomFactor, this.viewportCenterX(), this.viewportCenterY())
   }
 
   fitToScreen(): void {
@@ -148,8 +152,8 @@ export class GraphViewportController {
     }
 
     const scale = Math.min(
-      (this.viewport.clientWidth - 24) / this.contentWidth,
-      (this.viewport.clientHeight - 24) / this.contentHeight,
+      (this.viewport.clientWidth - fitViewportPadding) / this.contentWidth,
+      (this.viewport.clientHeight - fitViewportPadding) / this.contentHeight,
       1,
     )
     const lowerBound = this.coarsePointer ? minimumTouchFitZoom : minimumZoom
@@ -190,17 +194,15 @@ export class GraphViewportController {
       const [first, second] = Array.from(this.pointers.values())
       const distance = Math.hypot(second.x - first.x, second.y - first.y)
       if (distance > 0) {
-        const bounds = this.viewport.getBoundingClientRect()
-        const centerX = (first.x + second.x) / 2 - bounds.left - this.viewport.clientLeft
-        const centerY = (first.y + second.y) / 2 - bounds.top - this.viewport.clientTop
+        const center = this.pointerCenter(first, second)
         const zoom = this.pinchStart.zoom * distance / this.pinchStart.distance
-        this.setZoom(zoom, centerX, centerY, this.pinchStart.contentPoint)
+        this.setZoom(zoom, center.x, center.y, this.pinchStart.contentPoint)
       }
     } else if (event.pointerId === this.panPointerId && this.panStart) {
       const moved = Math.hypot(
         event.clientX - this.panStart.point.x,
         event.clientY - this.panStart.point.y,
-      ) > 8
+      ) > panMoveThresholdPx
       if (moved) {
         this.panMoved = true
         if (!this.viewport.hasPointerCapture(event.pointerId)) {
@@ -245,17 +247,24 @@ export class GraphViewportController {
       return
     }
 
-    const bounds = this.viewport.getBoundingClientRect()
-    const centerX = (first.x + second.x) / 2 - bounds.left - this.viewport.clientLeft
-    const centerY = (first.y + second.y) / 2 - bounds.top - this.viewport.clientTop
+    const center = this.pointerCenter(first, second)
     this.pinchStart = {
       distance,
       zoom: this.zoom,
-      contentPoint: viewportPointToCanvasPoint({ x: centerX, y: centerY }, this.zoom, this.pan),
+      contentPoint: viewportPointToCanvasPoint(center, this.zoom, this.pan),
     }
     this.panPointerId = undefined
     this.panStart = undefined
     this.panMoved = false
+  }
+
+  /** Midpoint of two pointers, in viewport-local coordinates. */
+  private pointerCenter(first: PointerPosition, second: PointerPosition): PointerPosition {
+    const bounds = this.viewport.getBoundingClientRect()
+    return {
+      x: (first.x + second.x) / 2 - bounds.left - this.viewport.clientLeft,
+      y: (first.y + second.y) / 2 - bounds.top - this.viewport.clientTop,
+    }
   }
 
   private zoomAt(zoom: number, clientX: number, clientY: number): void {
