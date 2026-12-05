@@ -30,6 +30,7 @@ export class GraphEditor {
   private readonly viewport: HTMLDivElement
   private readonly addNodeButton: HTMLButtonElement
   private readonly showGraphButton: HTMLButtonElement
+  private readonly layoutDirectionSelect: HTMLSelectElement
   private readonly connectModeButton: HTMLButtonElement
   private readonly editSelectedButton: HTMLButtonElement
   private readonly deleteSelectedButton: HTMLButtonElement
@@ -60,6 +61,7 @@ export class GraphEditor {
     this.viewport = requireElement(root, '#graph-viewport')
     this.addNodeButton = requireElement(root, '#add-node')
     this.showGraphButton = requireElement(root, '#show-graph')
+    this.layoutDirectionSelect = requireElement(root, '#layout-direction')
     this.connectModeButton = requireElement(root, '#connect-mode')
     this.editSelectedButton = requireElement(root, '#edit-selected')
     this.deleteSelectedButton = requireElement(root, '#delete-selected')
@@ -165,6 +167,11 @@ export class GraphEditor {
     }, { signal: listeners.signal })
 
     this.showGraphButton.addEventListener('click', () => this.showGraph(), { signal: listeners.signal })
+    this.layoutDirectionSelect.addEventListener('change', () => {
+      const value = this.layoutDirectionSelect.value as 'DOWN' | 'RIGHT' | 'UP' | 'LEFT'
+      this.canvas.setLayoutDirection(value)
+      this.setStatus(`Layout: ${value.toLowerCase()}`)
+    }, { signal: listeners.signal })
 
     document.addEventListener('keydown', (event) => this.handleGlobalKeydown(event), { signal: listeners.signal })
 

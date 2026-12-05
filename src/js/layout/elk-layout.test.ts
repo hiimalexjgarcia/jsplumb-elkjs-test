@@ -40,4 +40,25 @@ describe('layoutGraph', () => {
     })
     expect(layout.edges).toEqual([])
   })
+
+  it('honors layout direction', async () => {
+    const graph = new Graph(
+      [
+        { id: 'a', label: 'A' },
+        { id: 'b', label: 'B' },
+      ],
+      [{ id: 'ab', sourceNodeId: 'a', targetNodeId: 'b' }],
+    )
+
+    const down = await layoutGraph(graph, { direction: 'DOWN' })
+    const right = await layoutGraph(graph, { direction: 'RIGHT' })
+
+    const aDown = down.nodes.get('a')!
+    const bDown = down.nodes.get('b')!
+    const aRight = right.nodes.get('a')!
+    const bRight = right.nodes.get('b')!
+
+    expect(bDown.y).toBeGreaterThan(aDown.y)
+    expect(bRight.x).toBeGreaterThan(aRight.x)
+  })
 })

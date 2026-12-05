@@ -1,11 +1,16 @@
 import type { Graph, GraphNode, GraphPosition } from '../graph/graph'
 import { layoutGraph } from '../layout/elk-layout'
+import type { LayoutDirection } from '../layout/elk-layout'
 import { GraphConnectionController } from './graph-connection-controller'
 import { GraphInteractionController } from './graph-interaction-controller'
 import { GraphNodeDragController } from './graph-node-drag-controller'
 import { LayoutTransition } from './layout-transition'
 import { GraphViewportController } from './graph-viewport-controller'
 import { GraphSceneRenderer } from './graph-scene-renderer'
+
+export interface GraphCanvasOptions {
+  layoutDirection?: LayoutDirection
+}
 
 export class GraphCanvas {
   private readonly scene: GraphSceneRenderer
@@ -17,6 +22,7 @@ export class GraphCanvas {
   private renderGeneration = 0
   private mounted = false
   private disposed = false
+  private layoutDirection: LayoutDirection
 
   constructor(
     container: HTMLDivElement,
@@ -25,7 +31,9 @@ export class GraphCanvas {
     surface: HTMLDivElement,
     private readonly onStatus: (message: string) => void = () => {},
     private readonly onSelectNode: (nodeId: string) => void = () => {},
+    options: GraphCanvasOptions = {},
   ) {
+    this.layoutDirection = options.layoutDirection ?? 'DOWN'
     this.scene = new GraphSceneRenderer(container)
     this.viewportController = new GraphViewportController(
       viewport,
@@ -125,9 +133,18 @@ export class GraphCanvas {
     return node
   }
 
+  setLayoutDirection(direction: LayoutDirection): void {
+    this.layoutDirection = direction
+    this.render().catch(console.error)
+  }
+
+  getLayoutDirection(): LayoutDirection {
+    return this.layoutDirection
+  }
+
   async render(): Promise<void> {
     const generation = ++this.renderGeneration
-    const layout = await layoutGraph(this.graph)
+    const layout = await layoutGraph(this.graph, { direction: this.layoutDirection })
     if (generation !== this.renderGeneration) {
       return
     }

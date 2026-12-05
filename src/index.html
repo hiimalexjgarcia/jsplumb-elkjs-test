@@ -16,6 +16,16 @@
         <button id="show-graph" class="btn btn-sm btn-secondary" type="button" aria-label="Show graph" aria-keyshortcuts="G" title="Show graph (G)">
           <i class="bi bi-braces" aria-hidden="true"></i>
         </button>
+
+        <label class="d-inline-flex align-items-center gap-2 small text-secondary ms-1" for="layout-direction">
+          Layout
+          <select id="layout-direction" class="form-select form-select-sm" aria-label="Layout direction" style="width: auto;">
+            <option value="DOWN" selected>Down</option>
+            <option value="RIGHT">Right</option>
+            <option value="UP">Up</option>
+            <option value="LEFT">Left</option>
+          </select>
+        </label>
         <button id="connect-mode" class="btn btn-sm btn-outline-primary" type="button" aria-pressed="false" aria-label="Connect" aria-keyshortcuts="C" title="Connect (C)" disabled>
           <i class="bi bi-link-45deg" aria-hidden="true"></i>
         </button>
