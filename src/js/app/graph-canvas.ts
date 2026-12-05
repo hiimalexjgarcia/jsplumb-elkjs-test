@@ -1,4 +1,4 @@
-import type { Graph, GraphPosition } from '../graph/graph'
+import type { Graph, GraphNode, GraphPosition } from '../graph/graph'
 import { layoutGraph } from '../layout/elk-layout'
 import { GraphInteractionController } from './graph-interaction-controller'
 import { LayoutTransition } from './layout-transition'
@@ -88,15 +88,16 @@ export class GraphCanvas {
     this.viewportController.fitToScreen()
   }
 
-  async addConnectedNode(sourceId: string, position: GraphPosition): Promise<void> {
+  async addConnectedNode(sourceId: string, position: GraphPosition): Promise<GraphNode> {
     if (!this.graph.nodes.some(({ id }) => id === sourceId)) {
-      throw new Error(`Cannot create a node for unknown source "${sourceId}"`)
+      throw new Error(`Cannot create a node for source "${sourceId}"`)
     }
 
     const node = this.graph.addNode(position)
     await this.render()
     this.graph.addEdge(sourceId, node.id)
     await this.render()
+    return node
   }
 
   async render(): Promise<void> {

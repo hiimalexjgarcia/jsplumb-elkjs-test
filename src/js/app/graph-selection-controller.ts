@@ -129,8 +129,9 @@ export class GraphSelectionController {
     this.canvas.addConnectedNode(sourceId, {
       x: Math.max(0, point.x - graphNodeWidth / 2),
       y: Math.max(0, point.y - graphNodeHeight / 2),
-    }).then(() => {
+    }).then((node) => {
       this.exitConnectMode()
+      this.selectNode(node.id)
       this.actionStatus.textContent = 'Connected.'
     }).catch((error: unknown) => {
       console.error(error)
