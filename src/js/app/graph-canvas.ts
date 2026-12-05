@@ -119,15 +119,18 @@ export class GraphCanvas {
     })
 
     const initialRender = this.scene.sync(this.graph, layout, this.interactions)
+    const redundantIds = this.graph.findRedundantEdgeIds()
 
     if (initialRender) {
       this.transition.setRoutes(layout.edges)
+      this.scene.markRedundantEdges(redundantIds)
       this.viewportController.fitToScreen()
       return
     }
 
     const edgeSvg = this.scene.edgeSvg
     if (!edgeSvg) {
+      this.scene.markRedundantEdges(redundantIds)
       this.viewportController.fitToScreen()
       return
     }
@@ -142,5 +145,9 @@ export class GraphCanvas {
       layout,
       (node) => this.interactions.revalidate(node),
     )
+    // New edge lines are created asynchronously by the transition, so mark
+    // immediately (existing lines) and again next frame (newly created lines).
+    this.scene.markRedundantEdges(redundantIds)
+    requestAnimationFrame(() => this.scene.markRedundantEdges(redundantIds))
   }
 }

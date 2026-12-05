@@ -17,6 +17,14 @@ export class GraphSceneRenderer {
     return this.nodeElements.get(id)
   }
 
+  markRedundantEdges(redundantIds: Set<string>): void {
+    this.renderedEdges
+      ?.querySelectorAll<SVGPathElement>('path.graph-edge-line[data-edge-id]')
+      .forEach((path) => {
+        path.classList.toggle('graph-edge-redundant', redundantIds.has(path.dataset.edgeId ?? ''))
+      })
+  }
+
   dispose(): void {
     this.nodeElements.forEach((node) => node.remove())
     this.nodeElements.clear()

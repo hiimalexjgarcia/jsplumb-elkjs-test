@@ -111,6 +111,17 @@ graph-node:focus {
         stroke-width: 4px;
     }
 
+    /* Redundant (transitive) edges: dashed amber so they read as
+       "removable" without hiding the connection. */
+    path.graph-edge-redundant {
+        stroke: #fd7e14;
+        stroke-dasharray: 6 4;
+    }
+
+    path.graph-edge-redundant.graph-edge-selected {
+        stroke: #0d6efd;
+    }
+
     & marker path {
         fill: #333;
         stroke: none;
@@ -283,6 +294,14 @@ graph-node,
 
     .graph-edges path.graph-edge-selected,
     .graph-edges path:focus-visible {
+        stroke: #0dcaf0;
+    }
+
+    .graph-edges path.graph-edge-redundant {
+        stroke: #ffc107;
+    }
+
+    .graph-edges path.graph-edge-redundant.graph-edge-selected {
         stroke: #0dcaf0;
     }
 
