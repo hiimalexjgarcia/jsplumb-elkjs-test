@@ -115,6 +115,23 @@ export class GraphViewportController {
     this.pinchStart = undefined
   }
 
+  get currentZoom(): number {
+    return this.zoom
+  }
+
+  /**
+   * Swallow the next synthesized click. Used after a node drag so the click
+   * that follows the pointer sequence is not mistaken for a tap/selection.
+   */
+  suppressClickOnce(): void {
+    this.suppressClick = true
+    window.clearTimeout(this.suppressClickTimer)
+    this.suppressClickTimer = window.setTimeout(() => {
+      this.suppressClick = false
+      this.suppressClickTimer = undefined
+    }, 0)
+  }
+
   setContentSize(width: number, height: number): void {
     this.contentWidth = width
     this.contentHeight = height

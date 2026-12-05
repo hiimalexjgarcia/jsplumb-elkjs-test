@@ -38,55 +38,59 @@ graph-node:focus {
     stroke-width: 4px;
 }
 
+/* Connection handle: a plain CSS dot centred on each node. Hidden until the
+   node is hovered/focused (or a connection is being dragged) so it does not
+   clutter the label, but always present as a grab target for the pointer. */
 .graph-endpoint {
-    opacity: 0;
-    transition: opacity 150ms ease;
-    stroke: transparent;
-    /* Keep the grab area close to the visible dot (radius 8) so the node
-       center stays draggable; touch gets a larger area via the coarse
-       pointer rules below. */
-    stroke-width: 16px;
-    pointer-events: stroke;
-}
-
-.graph-endpoint circle {
-    stroke: transparent;
-    stroke-width: 16px;
-    pointer-events: stroke;
-}
-
-.graph-endpoint::before {
     position: absolute;
     top: 50%;
     left: 50%;
-    width: 20px;
-    height: 20px;
-    content: "";
+    z-index: 2;
+    width: 14px;
+    height: 14px;
     transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: #0d6efd;
+    box-shadow: 0 0 0 2px rgba(13, 110, 253, 0.25);
+    opacity: 0;
+    transition: opacity 150ms ease;
+    cursor: crosshair;
+    pointer-events: auto;
 }
 
-.graph-endpoint-emphasized {
-    opacity: 0.5;
-}
-
-.graph-endpoint.jtk-endpoint-drop-allowed,
-.graph-endpoint.jtk-endpoint-drop-forbidden {
-    opacity: 0.5;
+graph-node:hover .graph-endpoint,
+graph-node:focus-within .graph-endpoint,
+graph-node.graph-node-connecting .graph-endpoint {
+    opacity: 0.6;
 }
 
 .graph-endpoint:hover {
     opacity: 1;
 }
 
-.graph-endpoint.graph-endpoint-hidden {
-    opacity: 0;
-    pointer-events: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
     .graph-endpoint {
         transition: none;
     }
+}
+
+/* Live preview line shown while dragging a connection. */
+.graph-connection-preview {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    z-index: 3;
+}
+
+.graph-connection-preview-line {
+    stroke: #0d6efd;
+    stroke-width: 2px;
+    stroke-dasharray: 6 4;
+    fill: none;
 }
 
 .graph-edges {
@@ -141,6 +145,15 @@ graph-node.graph-node-selected {
     outline-offset: 2px;
 }
 
+/* Only isolated nodes can be dragged; connected nodes are laid out and locked. */
+graph-node.graph-node-draggable {
+    cursor: grab;
+}
+
+graph-node.graph-node-dragging {
+    cursor: grabbing;
+}
+
 /* Touch polish: no tap flash, no long-press callout, no text selection
    while panning/dragging the canvas. */
 #graph-canvas,
@@ -166,10 +179,6 @@ graph-node,
        as a cue for where connections attach. */
     .graph-endpoint {
         opacity: 0;
-        pointer-events: none;
-    }
-
-    .graph-endpoint circle {
         pointer-events: none;
     }
 

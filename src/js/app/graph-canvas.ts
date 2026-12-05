@@ -1,6 +1,8 @@
 import type { Graph, GraphNode, GraphPosition } from '../graph/graph'
 import { layoutGraph } from '../layout/elk-layout'
+import { GraphConnectionController } from './graph-connection-controller'
 import { GraphInteractionController } from './graph-interaction-controller'
+import { GraphNodeDragController } from './graph-node-drag-controller'
 import { LayoutTransition } from './layout-transition'
 import { GraphViewportController } from './graph-viewport-controller'
 import { GraphSceneRenderer } from './graph-scene-renderer'
@@ -8,6 +10,8 @@ import { GraphSceneRenderer } from './graph-scene-renderer'
 export class GraphCanvas {
   private readonly scene: GraphSceneRenderer
   private readonly interactions: GraphInteractionController
+  private readonly dragController: GraphNodeDragController
+  private readonly connectionController: GraphConnectionController
   private readonly transition: LayoutTransition
   private readonly viewportController: GraphViewportController
   private renderGeneration = 0
@@ -28,7 +32,6 @@ export class GraphCanvas {
       surface,
       container,
       (zoom) => {
-        this.interactions.setZoom(zoom)
         this.onStatus(`Zoom ${Math.round(zoom * 100)}%`)
       },
     )
@@ -36,12 +39,28 @@ export class GraphCanvas {
       container,
       graph,
       this.scene.nodeElements,
-      () => this.render(),
-      (x, y) => this.viewportController.canvasPointFromClient(x, y),
-      (sourceId, position) => this.addConnectedNode(sourceId, position),
-      (message) => this.onStatus(message),
-      (nodeId) => this.onSelectNode(nodeId),
     )
+    this.dragController = new GraphNodeDragController(
+      container,
+      graph,
+      {
+        getZoom: () => this.viewportController.currentZoom,
+        onCommit: (id, position) => this.graph.updateNodePosition(id, position),
+        suppressClick: () => this.viewportController.suppressClickOnce(),
+      },
+    )
+    this.connectionController = new GraphConnectionController({
+      graph,
+      container,
+      canvasPointFromClient: (x, y) => this.viewportController.canvasPointFromClient(x, y),
+      addConnectedNode: (sourceId, position) => this.addConnectedNode(sourceId, position),
+      render: () => {
+        this.render().catch(console.error)
+      },
+      onStatus: (message) => this.onStatus(message),
+      onSelectNode: (nodeId) => this.onSelectNode(nodeId),
+      suppressClick: () => this.viewportController.suppressClickOnce(),
+    })
     this.transition = new LayoutTransition()
   }
 
@@ -55,6 +74,8 @@ export class GraphCanvas {
     this.mounted = true
     this.viewportController.mount()
     this.interactions.mount()
+    this.dragController.mount()
+    this.connectionController.mount()
     this.render().catch(console.error)
   }
 
@@ -67,6 +88,8 @@ export class GraphCanvas {
     this.transition.cancel()
     this.viewportController.dispose()
     this.interactions.dispose()
+    this.dragController.dispose()
+    this.connectionController.dispose()
     this.scene.dispose()
   }
 
