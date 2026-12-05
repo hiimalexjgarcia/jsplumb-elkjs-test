@@ -5,6 +5,12 @@ import { graphNodeHeight, graphNodeWidth } from '../graph/node-geometry'
 
 const elk = new ELK()
 
+export type LayoutDirection = 'DOWN' | 'RIGHT' | 'UP' | 'LEFT'
+
+export interface LayoutOptions {
+  direction?: LayoutDirection
+}
+
 export interface NodeLayout {
   x: number
   y: number
@@ -24,7 +30,8 @@ export interface GraphLayout {
   height: number
 }
 
-export async function layoutGraph(graph: Graph): Promise<GraphLayout> {
+export async function layoutGraph(graph: Graph, options: LayoutOptions = {}): Promise<GraphLayout> {
+  const direction = options.direction ?? 'DOWN'
   const connectedNodeIds = graph.getConnectedNodeIds()
   const nodesToLayout = graph.nodes.filter(
     ({ id, position }) => connectedNodeIds.has(id) || position === undefined,
@@ -53,6 +60,7 @@ export async function layoutGraph(graph: Graph): Promise<GraphLayout> {
     id: 'root',
     layoutOptions: {
       'elk.algorithm': 'layered',
+      'elk.direction': direction,
       'elk.edgeRouting': 'ORTHOGONAL',
       'elk.layered.spacing.baseValue': '100',
       'elk.layered.nodePlacement.bk.fixedAlignment': 'BALANCED',
