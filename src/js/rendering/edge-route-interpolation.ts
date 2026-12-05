@@ -1,5 +1,5 @@
 import type { EdgeRoute } from '../layout/elk-layout'
-import type { ElkPoint } from 'elkjs/lib/elk-api.js'
+import type { Point } from '../layout/elk-layout'
 
 const interpolationPointCount = 16
 
@@ -27,7 +27,7 @@ export function interpolateEdgeRoutes(
   })
 }
 
-function interpolatePolylines(from: ElkPoint[], to: ElkPoint[], progress: number): ElkPoint[] {
+function interpolatePolylines(from: Point[], to: Point[], progress: number): Point[] {
   const fromPoints = samplePolyline(from, interpolationPointCount)
   const toPoints = samplePolyline(to, interpolationPointCount)
   return fromPoints.map((point, index) => ({
@@ -36,7 +36,7 @@ function interpolatePolylines(from: ElkPoint[], to: ElkPoint[], progress: number
   }))
 }
 
-function samplePolyline(points: ElkPoint[], count: number): ElkPoint[] {
+function samplePolyline(points: Point[], count: number): Point[] {
   if (points.length === 1) {
     return Array.from({ length: count }, () => points[0])
   }

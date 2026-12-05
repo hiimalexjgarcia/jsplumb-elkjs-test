@@ -1,9 +1,26 @@
-import ELK from 'elkjs/lib/elk.bundled.js'
-import type { ElkNode, ElkPoint } from 'elkjs/lib/elk-api.js'
 import type { Graph } from '../graph/graph'
 import { graphNodeHeight, graphNodeWidth } from '../graph/node-geometry'
 
-const elk = new ELK()
+export interface Point {
+  x: number
+  y: number
+}
+
+type ElkLike = {
+  layout(graph: Record<string, unknown>): Promise<{
+    children?: Array<{ id: string; x?: number; y?: number; width?: number; height?: number }>
+    edges?: Array<{ id: string; sections?: Array<{ startPoint: Point; bendPoints?: Point[]; endPoint: Point }> }>
+    width?: number
+    height?: number
+  }>
+}
+
+let elkPromise: Promise<ElkLike> | undefined
+
+async function getElk(): Promise<ElkLike> {
+  elkPromise ??= import('elkjs/lib/elk.bundled.js').then(({ default: ELK }) => new ELK() as ElkLike)
+  return elkPromise
+}
 
 export type LayoutDirection = 'DOWN' | 'RIGHT' | 'UP' | 'LEFT'
 
@@ -20,7 +37,7 @@ export interface NodeLayout {
 
 export interface EdgeRoute {
   id: string
-  sections: ElkPoint[][]
+  sections: Point[][]
 }
 
 export interface GraphLayout {
@@ -56,7 +73,7 @@ export async function layoutGraph(graph: Graph, options: LayoutOptions = {}): Pr
     }
   }
 
-  const elkGraph: ElkNode = {
+  const elkGraph = {
     id: 'root',
     layoutOptions: {
       'elk.algorithm': 'layered',
@@ -77,6 +94,7 @@ export async function layoutGraph(graph: Graph, options: LayoutOptions = {}): Pr
     })),
   }
 
+  const elk = await getElk()
   const result = await elk.layout(elkGraph)
   const laidOutNodes = new Map<string, NodeLayout>(
     (result.children ?? []).map(({ id, x, y, width, height }) => {
