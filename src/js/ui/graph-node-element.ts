@@ -69,14 +69,6 @@ class GraphNodeElement extends HTMLElement {
       <div class="node"><slot></slot></div>
     `
 
-    // The connection handle lives in the light DOM (so it survives label
-    // edits, which only swap the rendered slot) and is positioned over the
-    // node centre by the page stylesheet.
-    const endpoint = document.createElement('span')
-    endpoint.className = 'graph-endpoint'
-    endpoint.setAttribute('aria-hidden', 'true')
-    this.appendChild(endpoint)
-
     this.addEventListener('dblclick', () => this.startEditing())
     // Touch devices do not fire dblclick, so detect a double-tap manually.
     this.addEventListener('pointerup', (event) => {
@@ -94,6 +86,19 @@ class GraphNodeElement extends HTMLElement {
       this.lastTapX = event.clientX
       this.lastTapY = event.clientY
     })
+  }
+
+  connectedCallback(): void {
+    // The connection handle lives in the light DOM (so it survives label
+    // edits, which only swap the rendered slot) and is positioned over the
+    // node centre by the page stylesheet. It must be added here (not in the
+    // constructor) because custom element constructors may not insert children.
+    if (!this.querySelector(':scope > .graph-endpoint')) {
+      const endpoint = document.createElement('span')
+      endpoint.className = 'graph-endpoint'
+      endpoint.setAttribute('aria-hidden', 'true')
+      this.appendChild(endpoint)
+    }
   }
 
   editLabel(): void {
