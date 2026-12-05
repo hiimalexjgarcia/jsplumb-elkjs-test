@@ -1,4 +1,5 @@
 import type { EdgeRoute } from '../layout/elk-layout'
+import { buildSectionPath, computeEdgeCrossings } from './edge-intersections'
 
 const svgNamespace = 'http://www.w3.org/2000/svg'
 const edgeArrowId = 'graph-edge-arrow'
@@ -67,8 +68,10 @@ export function updateEdgeRoutes(
       .map((path) => [pathKey(path.dataset.edgeId!, Number(path.dataset.sectionIndex)), path]),
   )
   const updatedKeys = new Set<string>()
+  const crossings = computeEdgeCrossings(routes)
 
   routes.forEach(({ id, sections }) => {
+    const edgeCrossings = crossings.get(id) ?? []
     sections.forEach((points, index) => {
       if (points.length < 2) {
         return
@@ -76,8 +79,8 @@ export function updateEdgeRoutes(
 
       const key = pathKey(id, index)
       updatedKeys.add(key)
-      const [start, ...remaining] = points
-      const d = `M ${start.x} ${start.y} ${remaining.map(({ x, y }) => `L ${x} ${y}`).join(' ')}`
+      const sectionCrossings = edgeCrossings.filter((crossing) => crossing.sectionIndex === index)
+      const d = buildSectionPath(points, sectionCrossings)
       const isLastSection = index === sections.length - 1
 
       const hit = existingHits.get(key) ?? document.createElementNS(svgNamespace, 'path')
