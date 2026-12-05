@@ -79,6 +79,7 @@ export class GraphEditor {
       requireElement(root, '#graph-surface'),
       (message) => this.setStatus(message),
       (nodeId) => this.selection.selectNode(nodeId),
+      { layoutDirection: this.layoutDirectionSelect.value as 'DOWN' | 'RIGHT' | 'UP' | 'LEFT' },
     )
     this.selection = new GraphSelectionController(
       this.container,
