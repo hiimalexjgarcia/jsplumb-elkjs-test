@@ -91,6 +91,58 @@ export class Graph {
     )
   }
 
+  /**
+   * Returns the ids of edges that are redundant: an edge source→target is
+   * redundant when the target is still reachable from the source through other
+   * edges (i.e. removing it would not change reachability). This is the
+   * transitive reduction of the DAG. For example, with C→A, C→B and B→A, the
+   * C→A edge is redundant because C→B→A already connects them.
+   */
+  findRedundantEdgeIds(): Set<string> {
+    const outgoing = new Map<string, GraphEdge[]>()
+    for (const node of this.nodes) {
+      outgoing.set(node.id, [])
+    }
+    for (const edge of this.edges) {
+      outgoing.get(edge.sourceNodeId)?.push(edge)
+    }
+
+    const redundant = new Set<string>()
+    for (const edge of this.edges) {
+      if (this.isReachableWithoutEdge(edge.sourceNodeId, edge.targetNodeId, edge, outgoing)) {
+        redundant.add(edge.id)
+      }
+    }
+    return redundant
+  }
+
+  private isReachableWithoutEdge(
+    startNodeId: string,
+    goalNodeId: string,
+    skipEdge: GraphEdge,
+    outgoing: Map<string, GraphEdge[]>,
+  ): boolean {
+    const visited = new Set<string>()
+    const stack: string[] = [startNodeId]
+    while (stack.length > 0) {
+      const current = stack.pop() as string
+      if (current === goalNodeId) {
+        return true
+      }
+      if (visited.has(current)) {
+        continue
+      }
+      visited.add(current)
+      for (const edge of outgoing.get(current) ?? []) {
+        if (edge === skipEdge) {
+          continue
+        }
+        stack.push(edge.targetNodeId)
+      }
+    }
+    return false
+  }
+
   removeNode(id: string): void {
     const nodeIndex = this.nodes.findIndex((node) => node.id === id)
     if (nodeIndex === -1) {

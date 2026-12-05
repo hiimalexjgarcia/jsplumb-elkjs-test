@@ -59,6 +59,63 @@ describe('Graph cycle prevention', () => {
   })
 })
 
+describe('Graph redundant edge detection', () => {
+  it('flags a transitive shortcut as redundant', () => {
+    // C→A, C→B, B→A : C→A is redundant (C→B→A exists)
+    const graph = new Graph(
+      [
+        { id: 'a', label: 'A' },
+        { id: 'b', label: 'B' },
+        { id: 'c', label: 'C' },
+      ],
+      [
+        { id: 'ca', sourceNodeId: 'c', targetNodeId: 'a' },
+        { id: 'cb', sourceNodeId: 'c', targetNodeId: 'b' },
+        { id: 'ba', sourceNodeId: 'b', targetNodeId: 'a' },
+      ],
+    )
+
+    expect(graph.findRedundantEdgeIds()).toEqual(new Set(['ca']))
+  })
+
+  it('returns an empty set when no edge is redundant', () => {
+    const graph = new Graph(
+      [
+        { id: 'a', label: 'A' },
+        { id: 'b', label: 'B' },
+        { id: 'c', label: 'C' },
+      ],
+      [
+        { id: 'ab', sourceNodeId: 'a', targetNodeId: 'b' },
+        { id: 'bc', sourceNodeId: 'b', targetNodeId: 'c' },
+      ],
+    )
+
+    expect(graph.findRedundantEdgeIds()).toEqual(new Set())
+  })
+
+  it('flags multiple redundant edges in a diamond', () => {
+    // A→B, A→C, B→D, C→D, A→D : A→D is redundant
+    const graph = new Graph(
+      [
+        { id: 'a', label: 'A' },
+        { id: 'b', label: 'B' },
+        { id: 'c', label: 'C' },
+        { id: 'd', label: 'D' },
+      ],
+      [
+        { id: 'ab', sourceNodeId: 'a', targetNodeId: 'b' },
+        { id: 'ac', sourceNodeId: 'a', targetNodeId: 'c' },
+        { id: 'bd', sourceNodeId: 'b', targetNodeId: 'd' },
+        { id: 'cd', sourceNodeId: 'c', targetNodeId: 'd' },
+        { id: 'ad', sourceNodeId: 'a', targetNodeId: 'd' },
+      ],
+    )
+
+    expect(graph.findRedundantEdgeIds()).toEqual(new Set(['ad']))
+  })
+})
+
 describe('Graph duplicate edge prevention', () => {
   const buildGraph = (): Graph => new Graph(
     [
