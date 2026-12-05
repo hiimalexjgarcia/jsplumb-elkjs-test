@@ -23,6 +23,9 @@ export class GraphSelectionController {
 
   selectNode(nodeId: string): void {
     this.setSelection({ type: 'node', id: nodeId })
+    // Move focus to the selected node so only one node shows the highlight
+    // (:focus and .graph-node-selected share the same outline).
+    this.canvas.getNodeElement(nodeId)?.focus()
   }
 
   clear(): void {
