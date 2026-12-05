@@ -21,6 +21,7 @@ function requireElement<T extends Element>(root: ParentNode, selector: string): 
 
 export class GraphEditor {
   private readonly container: HTMLDivElement
+  private readonly viewport: HTMLDivElement
   private readonly addNodeButton: HTMLButtonElement
   private readonly showGraphButton: HTMLButtonElement
   private readonly connectModeButton: HTMLButtonElement
@@ -115,6 +116,7 @@ export class GraphEditor {
     private readonly graph: Graph,
   ) {
     this.container = requireElement(root, '#graph-canvas')
+    this.viewport = requireElement(root, '#graph-viewport')
     this.addNodeButton = requireElement(root, '#add-node')
     this.showGraphButton = requireElement(root, '#show-graph')
     this.connectModeButton = requireElement(root, '#connect-mode')
@@ -155,15 +157,18 @@ export class GraphEditor {
     this.mounted = true
     const listeners = new AbortController()
     this.listenerController = listeners
-    this.container.addEventListener('contextmenu', (event) => this.showContextMenu(event), { signal: listeners.signal })
-    this.container.addEventListener('click', (event) => this.handleCanvasClick(event), { signal: listeners.signal })
-    this.container.addEventListener('pointerdown', this.longPressPointerDown, { capture: true, signal: listeners.signal })
+    // Bind to the viewport (not the canvas) so taps on empty space — which
+    // land on the surface/viewport, outside #graph-canvas — still reach the
+    // click/long-press handlers (e.g. Connect-mode "tap empty area").
+    this.viewport.addEventListener('contextmenu', (event) => this.showContextMenu(event), { signal: listeners.signal })
+    this.viewport.addEventListener('click', (event) => this.handleCanvasClick(event), { signal: listeners.signal })
+    this.viewport.addEventListener('pointerdown', this.longPressPointerDown, { capture: true, signal: listeners.signal })
     // The viewport captures the pointer during pan/pinch, so listen for
     // move/up/cancel at the document level to still cancel the long-press.
     document.addEventListener('pointermove', this.longPressPointerMove, { capture: true, signal: listeners.signal })
     document.addEventListener('pointerup', this.longPressPointerUp, { capture: true, signal: listeners.signal })
     document.addEventListener('pointercancel', this.longPressPointerCancel, { capture: true, signal: listeners.signal })
-    this.container.addEventListener('keydown', (event) => {
+    this.viewport.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter' && event.key !== ' ') {
         return
       }
