@@ -41,6 +41,7 @@ export class GraphEditor {
   private longPressTimer?: number
   private longPressStart?: { x: number; y: number }
   private longPressPath: EventTarget[] = []
+  private longPressPointerId?: number
   private longPressHandled = false
   private tapMoved = false
 
@@ -49,8 +50,14 @@ export class GraphEditor {
       return
     }
     window.clearTimeout(this.longPressTimer)
+    // A second touch means a pinch/zoom gesture, not a long-press.
+    if (this.longPressStart) {
+      this.cancelLongPress()
+      return
+    }
     this.longPressHandled = false
     this.tapMoved = false
+    this.longPressPointerId = event.pointerId
     this.longPressStart = { x: event.clientX, y: event.clientY }
     this.longPressPath = event.composedPath()
     this.longPressTimer = window.setTimeout(() => {
@@ -67,6 +74,10 @@ export class GraphEditor {
     if (this.longPressTimer === undefined || !this.longPressStart) {
       return
     }
+    if (event.pointerId !== this.longPressPointerId) {
+      this.cancelLongPress()
+      return
+    }
     const moved = Math.hypot(
       event.clientX - this.longPressStart.x,
       event.clientY - this.longPressStart.y,
@@ -78,6 +89,9 @@ export class GraphEditor {
   }
 
   private readonly longPressPointerUp = (event: PointerEvent): void => {
+    if (event.pointerId !== this.longPressPointerId) {
+      return
+    }
     const handled = this.longPressHandled
     const moved = this.tapMoved
     const start = this.longPressStart
@@ -89,8 +103,10 @@ export class GraphEditor {
     }
   }
 
-  private readonly longPressPointerCancel = (): void => {
-    this.cancelLongPress()
+  private readonly longPressPointerCancel = (event: PointerEvent): void => {
+    if (event.pointerId === this.longPressPointerId) {
+      this.cancelLongPress()
+    }
   }
 
   constructor(
@@ -143,9 +159,11 @@ export class GraphEditor {
     this.container.addEventListener('contextmenu', (event) => this.showContextMenu(event), { signal: listeners.signal })
     this.container.addEventListener('click', (event) => this.handleCanvasClick(event), { signal: listeners.signal })
     this.container.addEventListener('pointerdown', this.longPressPointerDown, { capture: true, signal: listeners.signal })
-    this.container.addEventListener('pointermove', this.longPressPointerMove, { capture: true, signal: listeners.signal })
-    this.container.addEventListener('pointerup', this.longPressPointerUp, { capture: true, signal: listeners.signal })
-    this.container.addEventListener('pointercancel', this.longPressPointerCancel, { capture: true, signal: listeners.signal })
+    // The viewport captures the pointer during pan/pinch, so listen for
+    // move/up/cancel at the document level to still cancel the long-press.
+    document.addEventListener('pointermove', this.longPressPointerMove, { capture: true, signal: listeners.signal })
+    document.addEventListener('pointerup', this.longPressPointerUp, { capture: true, signal: listeners.signal })
+    document.addEventListener('pointercancel', this.longPressPointerCancel, { capture: true, signal: listeners.signal })
     this.container.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter' && event.key !== ' ') {
         return
@@ -244,6 +262,7 @@ export class GraphEditor {
     window.clearTimeout(this.longPressTimer)
     this.longPressTimer = undefined
     this.longPressStart = undefined
+    this.longPressPointerId = undefined
   }
 
   private showNodeContextMenu(node: HTMLElementTagNameMap['graph-node'], x: number, y: number): void {
