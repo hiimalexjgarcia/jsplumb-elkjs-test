@@ -134,6 +134,7 @@ export class GraphEditor {
       requireElement(root, '#graph-viewport'),
       requireElement(root, '#graph-surface'),
       (message) => this.setStatus(message),
+      (nodeId) => this.selection.selectNode(nodeId),
     )
     this.selection = new GraphSelectionController(
       this.container,

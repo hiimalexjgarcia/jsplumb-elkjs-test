@@ -24,6 +24,7 @@ export class GraphInteractionController {
     private readonly canvasPointFromClient: (x: number, y: number) => GraphPosition | undefined,
     private readonly addConnectedNode: (sourceId: string, position: GraphPosition) => Promise<GraphNode>,
     private readonly onStatus: (message: string) => void = () => {},
+    private readonly onSelectNode: (nodeId: string) => void = () => {},
   ) {
     this.toolkit = newInstance({
       container,
@@ -181,7 +182,7 @@ export class GraphInteractionController {
     await this.addConnectedNode(connection.sourceId, {
       x: Math.max(0, position.x - graphNodeWidth / 2),
       y: Math.max(0, position.y - graphNodeHeight / 2),
-    })
+    }).then((node) => this.onSelectNode(node.id))
   }
 
   private getClientPoint(event: Event): { x: number; y: number } | undefined {

@@ -20,6 +20,7 @@ export class GraphCanvas {
     viewport: HTMLDivElement,
     surface: HTMLDivElement,
     private readonly onStatus: (message: string) => void = () => {},
+    private readonly onSelectNode: (nodeId: string) => void = () => {},
   ) {
     this.scene = new GraphSceneRenderer(container)
     this.viewportController = new GraphViewportController(
@@ -39,6 +40,7 @@ export class GraphCanvas {
       (x, y) => this.viewportController.canvasPointFromClient(x, y),
       (sourceId, position) => this.addConnectedNode(sourceId, position),
       (message) => this.onStatus(message),
+      (nodeId) => this.onSelectNode(nodeId),
     )
     this.transition = new LayoutTransition()
   }
