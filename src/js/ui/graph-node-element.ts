@@ -56,9 +56,26 @@ class GraphNodeElement extends HTMLElement {
           height: 100%;
           font: inherit;
         }
+
+        .graph-node-label {
+          display: block;
+          width: 100%;
+          height: 100%;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
       </style>
       <div class="node"><slot></slot></div>
     `
+
+    // The connection handle lives in the light DOM (so it survives label
+    // edits, which only swap the rendered slot) and is positioned over the
+    // node centre by the page stylesheet.
+    const endpoint = document.createElement('span')
+    endpoint.className = 'graph-endpoint'
+    endpoint.setAttribute('aria-hidden', 'true')
+    this.appendChild(endpoint)
 
     this.addEventListener('dblclick', () => this.startEditing())
     // Touch devices do not fire dblclick, so detect a double-tap manually.
@@ -83,6 +100,26 @@ class GraphNodeElement extends HTMLElement {
     this.startEditing()
   }
 
+  /** Current label text, independent of the connection handle child. */
+  getLabel(): string {
+    return this.labelElement?.textContent ?? ''
+  }
+
+  /** Set the label text, creating the label span if needed. */
+  setLabel(label: string): void {
+    let span = this.labelElement
+    if (!span) {
+      span = document.createElement('span')
+      span.className = 'graph-node-label'
+      this.prepend(span)
+    }
+    span.textContent = label
+  }
+
+  private get labelElement(): HTMLSpanElement | null {
+    return this.querySelector<HTMLSpanElement>(':scope > .graph-node-label')
+  }
+
   private startEditing(): void {
     if (this.editingInput) {
       return
@@ -93,7 +130,7 @@ class GraphNodeElement extends HTMLElement {
       return
     }
 
-    const originalLabel = this.textContent ?? ''
+    const originalLabel = this.getLabel()
     const input = document.createElement('input')
     input.type = 'text'
     input.value = originalLabel
@@ -111,7 +148,7 @@ class GraphNodeElement extends HTMLElement {
 
       this.editingInput = undefined
       const label = save ? input.value : originalLabel
-      this.textContent = label
+      this.setLabel(label)
       nodeContent.replaceChildren(document.createElement('slot'))
       this.dispatchEvent(new Event('label-edit-end', { bubbles: true, composed: true }))
 
