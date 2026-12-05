@@ -1,5 +1,5 @@
 import { newInstance, type Connection } from '@jsplumb/browser-ui'
-import type { Graph, GraphPosition } from '../graph/graph'
+import type { Graph, GraphNode, GraphPosition } from '../graph/graph'
 import { graphNodeHeight, graphNodeWidth } from '../graph/node-geometry'
 
 export class GraphInteractionController {
@@ -22,7 +22,7 @@ export class GraphInteractionController {
     private readonly nodeElements: Map<string, HTMLElementTagNameMap['graph-node']>,
     private readonly render: () => Promise<void>,
     private readonly canvasPointFromClient: (x: number, y: number) => GraphPosition | undefined,
-    private readonly addConnectedNode: (sourceId: string, position: GraphPosition) => Promise<void>,
+    private readonly addConnectedNode: (sourceId: string, position: GraphPosition) => Promise<GraphNode>,
     private readonly onStatus: (message: string) => void = () => {},
   ) {
     this.toolkit = newInstance({
