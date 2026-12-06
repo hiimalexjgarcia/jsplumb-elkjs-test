@@ -1,18 +1,18 @@
-# jsplumb-elkjs-graph
+# graph-layout
 
-Reusable TypeScript library for rendering and interacting with graph layouts (ELK + jsPlumb-style edges).
+Reusable TypeScript library for rendering and interacting with graph layouts (ELK-based layouts; edge connection management and rendering inspired by jsPlumb).
 
 ## Install
 
 ```bash
-npm install jsplumb-elkjs-graph elkjs
+npm install graph-layout elkjs
 ```
 
 ## Usage
 
 ```ts
-import { Graph, GraphEditor } from 'jsplumb-elkjs-graph'
-import 'jsplumb-elkjs-graph/styles.css'
+import { Graph, GraphEditor } from 'graph-layout'
+import 'graph-layout/styles.css'
 
 const graph = new Graph(nodes, edges)
 const root = document.querySelector('#graph-editor')!

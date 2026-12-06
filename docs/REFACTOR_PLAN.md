@@ -1,4 +1,4 @@
-# Plan: Refactor jsplumb-elkjs-test into a reusable npm library
+# Plan: Refactor graph-library into a reusable npm library
 
 ## Goals
 - Publishable package with typed public API
