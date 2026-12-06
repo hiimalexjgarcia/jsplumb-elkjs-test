@@ -9,7 +9,7 @@
   <body>
     <main id="graph-editor" role="application" aria-label="Graph editor workspace">
       <a href="#graph-viewport" class="visually-hidden-focusable">Skip to graph canvas</a>
-      <div class="d-flex align-items-center gap-2 m-3 graph-toolbar" role="toolbar" aria-label="Graph editor controls">
+      <div class="d-flex flex-wrap align-items-center gap-2 m-3 graph-toolbar" role="toolbar" aria-label="Graph editor controls">
         <button id="add-node" class="btn btn-sm btn-primary" type="button" aria-label="Add node" aria-keyshortcuts="N" title="Add node (N)">
           <i class="bi bi-plus-lg" aria-hidden="true"></i>
         </button>
@@ -63,6 +63,7 @@
       </div>
       <div class="graph-status-row">
         <span id="graph-action-status" class="small text-secondary" role="status" aria-live="polite"></span>
+      <span class="small text-secondary ms-2">Shortcuts: C connect, E edit, Del remove, + add node</span>
       </div>
       <div id="graph-shortcuts" class="graph-shortcuts" role="dialog" aria-label="Keyboard shortcuts" hidden>
         <ul class="graph-shortcuts__list">
@@ -78,6 +79,7 @@
         </ul>
       </div>
       <div id="graph-viewport" class="graph-viewport" role="region" aria-label="Graph workspace">
+        <div class="position-absolute top-50 start-50 translate-middle text-secondary small" id="graph-empty-state">No nodes yet. Use “Add node” to start.</div>
         <div id="graph-surface" class="graph-surface">
           <div id="graph-canvas"></div>
         </div>
