@@ -30,3 +30,9 @@ See `docs/` for refactor plan, UX/UI audit findings, and accessibility improveme
 npm run build
 npm test
 ```
+
+## Documentation
+
+- `docs/architecture.md` - library architecture
+- `docs/usage.md` - usage examples
+- `docs/refactor_plan.md` - refactor plan
