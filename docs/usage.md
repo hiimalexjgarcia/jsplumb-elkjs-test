@@ -3,8 +3,8 @@
 ## Basic
 
 ```ts
-import { Graph, GraphEditor } from 'graph-layout'
-import 'graph-layout/styles.css'
+import { Graph, GraphEditor } from 'elkgraph'
+import 'elkgraph/styles.css'
 
 const nodes = [
   { id: 'a', label: 'A', position: { x: 0, y: 0 } },
