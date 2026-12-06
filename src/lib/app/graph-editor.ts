@@ -30,6 +30,7 @@ export class GraphEditor {
   private readonly viewport: HTMLDivElement
   private readonly addNodeButton: HTMLButtonElement
   private readonly showGraphButton: HTMLButtonElement
+  private readonly toggleShortcutsButton: HTMLButtonElement
   private readonly layoutDirectionSelect: HTMLSelectElement
   private readonly layoutAlgorithmSelect: HTMLSelectElement
   private readonly connectModeButton: HTMLButtonElement
@@ -63,6 +64,7 @@ export class GraphEditor {
     this.viewport = requireElement(root, '#graph-viewport')
     this.addNodeButton = requireElement(root, '#add-node')
     this.showGraphButton = requireElement(root, '#show-graph')
+    this.toggleShortcutsButton = requireElement(root, '#toggle-shortcuts')
     this.layoutDirectionSelect = requireElement(root, '#layout-direction')
     this.layoutAlgorithmSelect = requireElement(root, '#layout-algorithm')
     this.connectModeButton = requireElement(root, '#connect-mode')
@@ -171,6 +173,7 @@ export class GraphEditor {
     }, { signal: listeners.signal })
 
     this.showGraphButton.addEventListener('click', () => this.showGraph(), { signal: listeners.signal })
+    this.toggleShortcutsButton.addEventListener('click', () => this.toggleShortcuts(), { signal: listeners.signal })
     this.layoutDirectionSelect.addEventListener('change', () => {
       const value = this.layoutDirectionSelect.value as 'DOWN' | 'RIGHT' | 'UP' | 'LEFT'
       this.canvas.setLayoutDirection(value)
