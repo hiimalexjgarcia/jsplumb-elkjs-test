@@ -1,10 +1,10 @@
-import './ui/graph-node-element'
+import '../lib/ui/graph-node-element'
 import 'bootstrap/dist/css/bootstrap.css'
 import 'bootstrap-icons/font/bootstrap-icons.css'
 import '../scss/styles.scss'
-import { GraphEditor } from './app/graph-editor'
+import { GraphEditor } from '../lib/app/graph-editor'
 import { sampleGraph } from './fixtures/sample-graph'
-import { Graph } from './graph/graph'
+import { Graph } from '../lib/graph/graph'
 
 const STORAGE_KEY = 'graph-state'
 

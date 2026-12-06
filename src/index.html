@@ -26,6 +26,17 @@
             <option value="LEFT">Left</option>
           </select>
         </label>
+        <label class="d-inline-flex align-items-center gap-2 small text-secondary ms-1" for="layout-algorithm">
+          Algorithm
+          <select id="layout-algorithm" class="form-select form-select-sm" aria-label="Layout algorithm" style="width: auto;">
+            <option value="layered" selected>Layered</option>
+            <option value="stress">Stress</option>
+            <option value="force">Force</option>
+            <option value="radial">Radial</option>
+            <option value="mrtree">Tree</option>
+            <option value="box">Box</option>
+          </select>
+        </label>
         <button id="connect-mode" class="btn btn-sm btn-outline-primary" type="button" aria-pressed="false" aria-label="Connect" aria-keyshortcuts="C" title="Connect (C)" disabled>
           <i class="bi bi-link-45deg" aria-hidden="true"></i>
         </button>
@@ -91,6 +102,6 @@
         </div>
       </div>
     </main>
-    <script type="module" src="./js/main.ts"></script>
+    <script type="module" src="./demo/main.ts"></script>
   </body>
 </html>

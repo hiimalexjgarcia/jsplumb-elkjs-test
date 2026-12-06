@@ -31,6 +31,7 @@ export class GraphEditor {
   private readonly addNodeButton: HTMLButtonElement
   private readonly showGraphButton: HTMLButtonElement
   private readonly layoutDirectionSelect: HTMLSelectElement
+  private readonly layoutAlgorithmSelect: HTMLSelectElement
   private readonly connectModeButton: HTMLButtonElement
   private readonly editSelectedButton: HTMLButtonElement
   private readonly deleteSelectedButton: HTMLButtonElement
@@ -62,6 +63,7 @@ export class GraphEditor {
     this.addNodeButton = requireElement(root, '#add-node')
     this.showGraphButton = requireElement(root, '#show-graph')
     this.layoutDirectionSelect = requireElement(root, '#layout-direction')
+    this.layoutAlgorithmSelect = requireElement(root, '#layout-algorithm')
     this.connectModeButton = requireElement(root, '#connect-mode')
     this.editSelectedButton = requireElement(root, '#edit-selected')
     this.deleteSelectedButton = requireElement(root, '#delete-selected')
@@ -79,7 +81,7 @@ export class GraphEditor {
       requireElement(root, '#graph-surface'),
       (message) => this.setStatus(message),
       (nodeId) => this.selection.selectNode(nodeId),
-      { layoutDirection: this.layoutDirectionSelect.value as 'DOWN' | 'RIGHT' | 'UP' | 'LEFT' },
+      { layoutDirection: this.layoutDirectionSelect.value as 'DOWN' | 'RIGHT' | 'UP' | 'LEFT', layoutAlgorithm: this.layoutAlgorithmSelect.value as any },
     )
     this.selection = new GraphSelectionController(
       this.container,
@@ -172,6 +174,10 @@ export class GraphEditor {
       const value = this.layoutDirectionSelect.value as 'DOWN' | 'RIGHT' | 'UP' | 'LEFT'
       this.canvas.setLayoutDirection(value)
       this.setStatus(`Layout: ${value.toLowerCase()}`)
+    }, { signal: listeners.signal })
+    this.layoutAlgorithmSelect.addEventListener('change', () => {
+      this.canvas.setLayoutAlgorithm(this.layoutAlgorithmSelect.value as any)
+      this.setStatus(`Algorithm: ${this.layoutAlgorithmSelect.value}`)
     }, { signal: listeners.signal })
 
     document.addEventListener('keydown', (event) => this.handleGlobalKeydown(event), { signal: listeners.signal })

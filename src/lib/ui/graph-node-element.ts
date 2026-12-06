@@ -9,7 +9,7 @@ const doubleTapMaxIntervalMs = 320
 /** Max distance the finger may drift between the two taps. */
 const doubleTapMoveThresholdPx = 12
 
-class GraphNodeElement extends HTMLElement {
+export class GraphNodeElement extends HTMLElement {
   private editingInput?: HTMLInputElement
   private lastTapTime = 0
   private lastTapX = 0

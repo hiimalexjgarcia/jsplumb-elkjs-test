@@ -1,4 +1,4 @@
-import { Graph } from '../graph/graph'
+import { Graph } from '../../lib/graph/graph'
 
 export const sampleGraph = new Graph(
   [
