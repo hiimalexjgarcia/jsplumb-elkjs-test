@@ -12,7 +12,7 @@ Open http://localhost:5173.
 Build production:
 
 ```bash
-npm run build
+npm run build:demo
 npm run preview
 ```
 

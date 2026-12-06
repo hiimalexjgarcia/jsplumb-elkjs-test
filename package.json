@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -p tsconfig.build.json && vite build --config vite.config.lib.js",
+    "build:demo": "vite build --config vite.config.js",
     "preview": "vite preview",
     "test": "vitest run",
     "build:lib": "vite build --mode lib"
