@@ -15,3 +15,5 @@ Build production:
 npm run build
 npm run preview
 ```
+
+![Demo screenshot](screenshot.png)
