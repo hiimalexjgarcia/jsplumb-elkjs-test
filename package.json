@@ -1,13 +1,14 @@
 {
-  "name": "jsplumb-test",
-  "private": true,
-  "version": "0.0.0",
+  "name": "jsplumb-elkjs-graph",
+  "private": false,
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc -p tsconfig.build.json && vite build --config vite.config.lib.js",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:lib": "vite build --mode lib"
   },
   "devDependencies": {
     "sass": "^1.79.3",
@@ -23,5 +24,21 @@
   },
   "allowScripts": {
     "@parcel/watcher@2.6.0": true
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./styles.css": "./dist/styles.css"
+  },
+  "files": [
+    "dist"
+  ],
+  "peerDependencies": {
+    "elkjs": "^0.12.0"
   }
 }
