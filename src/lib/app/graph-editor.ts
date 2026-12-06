@@ -1,6 +1,6 @@
 import Modal from 'bootstrap/js/dist/modal'
 import { GraphContextMenu } from '../ui/graph-context-menu'
-import { findFreeNodePosition, graphNodeHeight, graphNodeWidth } from '../graph/node-geometry'
+import { graphNodeHeight, graphNodeWidth } from '../graph/node-geometry'
 import type { Graph, GraphPosition } from '../graph/graph'
 import { GraphCanvas } from './graph-canvas'
 import { GraphSelectionController } from './graph-selection-controller'
@@ -46,6 +46,7 @@ export class GraphEditor {
   private readonly canvas: GraphCanvas
   private readonly selection: GraphSelectionController
   private mounted = false
+  private pendingAddNode = false
   private listenerController?: AbortController
   private disposed = false
   private statusTimer?: number
@@ -186,9 +187,13 @@ export class GraphEditor {
   }
 
   private addNode(): void {
-    const occupied = this.graph.nodes.flatMap(({ position }) => position ? [position] : [])
-    this.graph.addNode(findFreeNodePosition(occupied, this.container.clientWidth))
-    this.canvas.render().catch(console.error)
+    if (this.selection.selectionType === 'edge') {
+      this.selection.insertSelectedEdge()
+      this.focusAddNode()
+      return
+    }
+    this.pendingAddNode = true
+    this.setStatus('Click an empty area to place the node.')
   }
 
   private showGraph(): void {
@@ -257,6 +262,7 @@ export class GraphEditor {
         this.showGraph()
         break
       case 'Escape':
+        this.pendingAddNode = false
         this.selection.clear()
         break
       case '?':
@@ -396,6 +402,27 @@ export class GraphEditor {
   }
 
   private handleCanvasClick(event: MouseEvent): void {
+    if (this.pendingAddNode) {
+      const path = event.composedPath()
+      const node = nodeFromPath(path) ?? nodeAtPoint(this.container, event.clientX, event.clientY)
+      const edge = edgeFromPath(path)
+      if (!node && !edge) {
+        const point = this.canvas.canvasPointFromClient(event.clientX, event.clientY)
+        if (point) {
+          const position = {
+            x: Math.max(0, point.x - graphNodeWidth / 2),
+            y: Math.max(0, point.y - graphNodeHeight / 2),
+          }
+          this.graph.addNode(position)
+          this.canvas.render().catch(console.error)
+          this.pendingAddNode = false
+          this.focusAddNode()
+          return
+        }
+      }
+      this.pendingAddNode = false
+      this.setStatus('')
+    }
     const path = event.composedPath()
     const node = nodeFromPath(path) ?? nodeAtPoint(this.container, event.clientX, event.clientY)
     const edge = edgeFromPath(path)
