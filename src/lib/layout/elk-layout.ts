@@ -23,9 +23,11 @@ async function getElk(): Promise<ElkLike> {
 }
 
 export type LayoutDirection = 'DOWN' | 'RIGHT' | 'UP' | 'LEFT'
+export type LayoutAlgorithm = 'layered' | 'stress' | 'force' | 'radial' | 'mrtree' | 'box'
 
 export interface LayoutOptions {
   direction?: LayoutDirection
+  algorithm?: LayoutAlgorithm
 }
 
 export interface NodeLayout {
@@ -49,6 +51,7 @@ export interface GraphLayout {
 
 export async function layoutGraph(graph: Graph, options: LayoutOptions = {}): Promise<GraphLayout> {
   const direction = options.direction ?? 'DOWN'
+  const algorithm = options.algorithm ?? 'layered'
   const connectedNodeIds = graph.getConnectedNodeIds()
   const nodesToLayout = graph.nodes.filter(
     ({ id, position }) => connectedNodeIds.has(id) || position === undefined,
@@ -76,11 +79,15 @@ export async function layoutGraph(graph: Graph, options: LayoutOptions = {}): Pr
   const elkGraph = {
     id: 'root',
     layoutOptions: {
-      'elk.algorithm': 'layered',
+      'elk.algorithm': algorithm,
       'elk.direction': direction,
       'elk.edgeRouting': 'ORTHOGONAL',
-      'elk.layered.spacing.baseValue': '100',
-      'elk.layered.nodePlacement.bk.fixedAlignment': 'BALANCED',
+      ...(algorithm === 'layered'
+        ? {
+            'elk.layered.spacing.baseValue': '100',
+            'elk.layered.nodePlacement.bk.fixedAlignment': 'BALANCED',
+          }
+        : {}),
     },
     children: nodesToLayout.map(({ id }) => ({
       id,

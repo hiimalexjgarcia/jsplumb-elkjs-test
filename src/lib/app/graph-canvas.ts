@@ -1,6 +1,6 @@
 import type { Graph, GraphNode, GraphPosition } from '../graph/graph'
 import { layoutGraph } from '../layout/elk-layout'
-import type { LayoutDirection } from '../layout/elk-layout'
+import type { LayoutDirection, LayoutAlgorithm } from '../layout/elk-layout'
 import { GraphConnectionController } from './graph-connection-controller'
 import { GraphInteractionController } from './graph-interaction-controller'
 import { GraphNodeDragController } from './graph-node-drag-controller'
@@ -10,6 +10,7 @@ import { GraphSceneRenderer } from './graph-scene-renderer'
 
 export interface GraphCanvasOptions {
   layoutDirection?: LayoutDirection
+  layoutAlgorithm?: LayoutAlgorithm
 }
 
 export class GraphCanvas {
@@ -23,6 +24,7 @@ export class GraphCanvas {
   private mounted = false
   private disposed = false
   private layoutDirection: LayoutDirection
+  private layoutAlgorithm: LayoutAlgorithm
 
   constructor(
     container: HTMLDivElement,
@@ -34,6 +36,7 @@ export class GraphCanvas {
     options: GraphCanvasOptions = {},
   ) {
     this.layoutDirection = options.layoutDirection ?? 'DOWN'
+    this.layoutAlgorithm = options.layoutAlgorithm ?? 'layered'
     this.scene = new GraphSceneRenderer(container)
     this.viewportController = new GraphViewportController(
       viewport,
@@ -138,13 +141,22 @@ export class GraphCanvas {
     this.render().catch(console.error)
   }
 
+  setLayoutAlgorithm(algorithm: LayoutAlgorithm): void {
+    this.layoutAlgorithm = algorithm
+    this.render().catch(console.error)
+  }
+
+  getLayoutAlgorithm(): LayoutAlgorithm {
+    return this.layoutAlgorithm
+  }
+
   getLayoutDirection(): LayoutDirection {
     return this.layoutDirection
   }
 
   async render(): Promise<void> {
     const generation = ++this.renderGeneration
-    const layout = await layoutGraph(this.graph, { direction: this.layoutDirection })
+    const layout = await layoutGraph(this.graph, { direction: this.layoutDirection, algorithm: this.layoutAlgorithm })
     if (generation !== this.renderGeneration) {
       return
     }
