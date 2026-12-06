@@ -184,6 +184,12 @@ export class GraphEditor {
     document.addEventListener('keydown', (event) => this.handleGlobalKeydown(event), { signal: listeners.signal })
 
     this.canvas.mount()
+
+    const panel = document.getElementById('graph-shortcuts')
+    if (panel) {
+      const stored = localStorage.getItem('graph-shortcuts-visible')
+      panel.hidden = stored === null ? false : stored !== 'true'
+    }
   }
 
   private addNode(): void {
@@ -278,6 +284,7 @@ export class GraphEditor {
     const panel = document.getElementById('graph-shortcuts')
     if (panel) {
       panel.hidden = !panel.hidden
+      localStorage.setItem('graph-shortcuts-visible', String(!panel.hidden))
     }
   }
 
