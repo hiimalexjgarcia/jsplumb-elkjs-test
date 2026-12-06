@@ -23,6 +23,7 @@ export class GraphCanvas {
   private renderGeneration = 0
   private mounted = false
   private disposed = false
+  private readonly emptyState: HTMLElement | null
   private layoutDirection: LayoutDirection
   private layoutAlgorithm: LayoutAlgorithm
 
@@ -73,6 +74,7 @@ export class GraphCanvas {
       suppressClick: () => this.viewportController.suppressClickOnce(),
     })
     this.transition = new LayoutTransition()
+    this.emptyState = container.parentElement?.parentElement?.querySelector('#graph-empty-state') ?? null
   }
 
   mount(): void {
@@ -154,12 +156,20 @@ export class GraphCanvas {
     return this.layoutDirection
   }
 
+  private updateEmptyState(): void {
+    if (this.emptyState) {
+      this.emptyState.hidden = this.graph.nodes.length > 0
+    }
+  }
+
   async render(): Promise<void> {
     const generation = ++this.renderGeneration
     const layout = await layoutGraph(this.graph, { direction: this.layoutDirection, algorithm: this.layoutAlgorithm })
     if (generation !== this.renderGeneration) {
       return
     }
+
+    this.updateEmptyState()
 
     this.viewportController.setContentSize(layout.width, layout.height)
     this.transition.cancel()
