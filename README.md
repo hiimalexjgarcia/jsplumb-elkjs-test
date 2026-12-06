@@ -1,5 +1,7 @@
 # graph-layout
 
+![Demo screenshot](docs/screenshot.png)
+
 Reusable TypeScript library for rendering and interacting with graph layouts (ELK-based layouts; edge connection management and rendering inspired by jsPlumb).
 
 ## Install
