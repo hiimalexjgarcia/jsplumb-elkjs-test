@@ -12,6 +12,10 @@ export class GraphSelectionController {
   private connectMode = false
   private connectSourceId?: string
 
+  get selectionType(): GraphSelection['type'] | undefined {
+    return this.selection?.type
+  }
+
   constructor(
     private readonly container: HTMLDivElement,
     private readonly graph: Graph,
