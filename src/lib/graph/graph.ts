@@ -15,6 +15,7 @@ export interface GraphEdge {
   targetNodeId: string
 }
 
+/** In-memory graph model: nodes and directed edges. */
 export class Graph {
   constructor(
     readonly nodes: GraphNode[],
