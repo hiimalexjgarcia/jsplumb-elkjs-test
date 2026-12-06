@@ -1,4 +1,4 @@
-# graph-layout
+# elkgraph
 
 ![Demo screenshot](docs/screenshot.png)
 
@@ -7,14 +7,14 @@ Reusable TypeScript library for rendering and interacting with graph layouts (EL
 ## Install
 
 ```bash
-npm install graph-layout elkjs
+npm install elkgraph elkjs
 ```
 
 ## Usage
 
 ```ts
-import { Graph, GraphEditor } from 'graph-layout'
-import 'graph-layout/styles.css'
+import { Graph, GraphEditor } from 'elkgraph'
+import 'elkgraph/styles.css'
 
 const graph = new Graph(nodes, edges)
 const root = document.querySelector('#graph-editor')!
