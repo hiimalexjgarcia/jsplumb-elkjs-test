@@ -35,4 +35,5 @@ npm test
 
 - `docs/architecture.md` - library architecture
 - `docs/usage.md` - usage examples
+- `docs/demo.md` - running the demo
 - `docs/refactor_plan.md` - refactor plan
