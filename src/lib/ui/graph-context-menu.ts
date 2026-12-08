@@ -1,6 +1,7 @@
 export interface GraphContextMenuItem<TAction> {
   label: string
   action: TAction
+  destructive?: boolean
 }
 
 export class GraphContextMenu<TAction> {
@@ -41,10 +42,10 @@ export class GraphContextMenu<TAction> {
 
     this.returnFocusTarget = returnFocusTarget
     this.element.replaceChildren(
-      ...items.map(({ label, action }) => {
+      ...items.map(({ label, action, destructive }) => {
         const button = document.createElement('button')
         button.type = 'button'
-        button.className = 'dropdown-item'
+        button.className = destructive ? 'dropdown-item text-danger' : 'dropdown-item'
         button.setAttribute('role', 'menuitem')
         button.textContent = label
         button.addEventListener('click', () => {

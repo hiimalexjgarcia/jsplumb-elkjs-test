@@ -23,12 +23,24 @@ export class Graph {
   ) {}
 
   addNode(position?: GraphPosition): GraphNode {
-    const node: GraphNode = { id: crypto.randomUUID(), label: 'New node' }
+    const label = this.nextNodeLabel()
+    const node: GraphNode = { id: crypto.randomUUID(), label }
     if (position) {
       node.position = position
     }
     this.nodes.push(node)
     return node
+  }
+
+  private nextNodeLabel(): string {
+    const base = 'New node'
+    const existing = new Set(this.nodes.map((n) => n.label))
+    if (!existing.has(base)) return base
+    for (let i = 2; i < 10000; i += 1) {
+      const candidate = `${base} ${i}`
+      if (!existing.has(candidate)) return candidate
+    }
+    return `${base} ${crypto.randomUUID().slice(0, 4)}`
   }
 
   addEdge(sourceNodeId: string, targetNodeId: string): GraphEdge {
