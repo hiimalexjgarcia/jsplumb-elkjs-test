@@ -1,6 +1,6 @@
 import type { Point } from './graph'
 
-export const graphNodeWidth = 100
+export const graphNodeWidth = 150
 export const graphNodeHeight = 50
 
 /** Top-left position for a node centred on `point`, clamped to the canvas origin. */

@@ -51,7 +51,7 @@ export class GraphSceneRenderer {
     })
 
     const connectedNodeIds = graph.getConnectedNodeIds()
-    graph.nodes.forEach(({ id, label }) => {
+    graph.nodes.forEach(({ id, label, completed }) => {
       const position = this.getNodeLayout(layout, id)
       let node = this.nodeElements.get(id)
       if (!node) {
@@ -61,10 +61,18 @@ export class GraphSceneRenderer {
         node.setLabel(label)
       }
 
+      const isTask = completed !== undefined
+      const ready = isTask && graph.isNodeReady(id)
+
       node.style.width = `${position.width}px`
       node.style.height = `${position.height}px`
-      node.setAttribute('role', 'button')
-      node.setAttribute('aria-label', `Node: ${label}`)
+      node.classList.toggle('graph-node-blocked', isTask && !ready)
+      node.classList.toggle('graph-node-complete', completed === true)
+      node.setCompletionState({
+        visible: isTask,
+        completed: completed === true,
+        disabled: isTask && !ready,
+      })
       node.classList.toggle('graph-node-draggable', !connectedNodeIds.has(id))
     })
 
@@ -100,8 +108,6 @@ export class GraphSceneRenderer {
     node.style.width = `${position.width}px`
     node.style.height = `${position.height}px`
     node.tabIndex = 0
-    node.setAttribute('role', 'button')
-    node.setAttribute('aria-label', `Node: ${label}`)
     this.container.appendChild(node)
     interactions.attachNode(node, id)
     return node

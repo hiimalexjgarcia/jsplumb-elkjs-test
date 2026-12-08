@@ -2,7 +2,7 @@
 
 ![Demo screenshot](docs/screenshot.png)
 
-A reusable TypeScript library for laying out directed graphs with [ELK](https://eclipse.dev/elk/) and rendering them as interactive SVG/DOM scenes. Edge creation and connection handling are inspired by [jsPlumb](https://jsplumbtoolkit.com/).
+A reusable TypeScript library for laying out directed graphs with [ELK](https://eclipse.dev/elk/) and rendering them as interactive SVG/DOM scenes. Edge creation and connection handling are inspired by [jsPlumb](https://jsplumbtoolkit.com/). The bundled demo is a small task-management app where edges express task dependencies.
 
 ## Install
 

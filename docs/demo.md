@@ -1,5 +1,9 @@
 # Demo
 
+The demo is a small task-management app. Each node is a task; checking a task's
+checkbox marks it complete and unlocks the tasks that depend on it. Tasks whose
+predecessors are still incomplete are dimmed and their checkboxes are disabled.
+
 Run the demo app:
 
 ```bash

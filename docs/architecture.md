@@ -56,6 +56,20 @@ path.classList.toggle('graph-edge-redundant', redundantIds.has(path.dataset.edge
 
 In [`src/scss/_graph-canvas.scss`](../src/scss/_graph-canvas.scss), redundant edges are dashed amber (`#fd7e14`) and switch to blue (`#0d6efd`) when selected. Dark mode uses yellow (`#ffc107`). Coverage lives in [`src/lib/graph/graph.test.ts`](../src/lib/graph/graph.test.ts).
 
+## Task completion
+
+`GraphNode.completed` is optional. When it is present, [`<graph-node>`](../src/lib/ui/graph-node-element.ts) renders a checkbox and [`Graph.isNodeReady()`](../src/lib/graph/graph.ts) determines whether the task can be acted on: it is ready when every direct predecessor (`getPredecessorIds()`) is complete. Tasks without predecessors are ready immediately.
+
+[`GraphSceneRenderer.sync()`](../src/lib/app/graph-scene-renderer.ts) mirrors that state onto each node element:
+
+- `setCompletionState()` shows, checks and enables/disables the checkbox.
+- The `graph-node-blocked` class dims tasks whose predecessors are incomplete.
+- The `graph-node-complete` class styles finished tasks.
+
+Checking a checkbox emits a composed `completion-change` event. [`GraphInteractionController`](../src/lib/app/graph-interaction-controller.ts) writes the value back to the graph and asks the canvas to re-render, which updates every dependent task in one pass. [`Graph.findRedundantEdgeIds()`](../src/lib/graph/graph.ts) and the task readiness checks share the same edge data, so editing the graph updates both features automatically.
+
+New nodes get their completion state and label prefix from [`GraphOptions`](../src/lib/graph/graph.ts) (`defaultNodeCompleted`, `newNodeLabel`), which the demo sets so added tasks start incomplete.
+
 ## Extension points
 
 - Custom node rendering via the `graph-node` custom element.

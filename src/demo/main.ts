@@ -3,10 +3,10 @@ import 'bootstrap/dist/css/bootstrap.css'
 import 'bootstrap-icons/font/bootstrap-icons.css'
 import '../scss/styles.scss'
 import { GraphEditor } from '../lib/app/graph-editor'
-import { sampleGraph } from './fixtures/sample-graph'
-import { Graph } from '../lib/graph/graph'
+import { sampleGraph, taskGraphOptions } from './fixtures/sample-graph'
+import { Graph, type GraphNode } from '../lib/graph/graph'
 
-const STORAGE_KEY = 'graph-state'
+const STORAGE_KEY = 'task-graph-state'
 
 function loadGraph(): Graph {
   try {
@@ -14,7 +14,11 @@ function loadGraph(): Graph {
     if (raw) {
       const parsed = JSON.parse(raw)
       if (Array.isArray(parsed?.nodes) && Array.isArray(parsed?.edges)) {
-        return new Graph(parsed.nodes, parsed.edges)
+        const nodes = parsed.nodes.map((node: GraphNode) => ({
+          ...node,
+          completed: node.completed === true,
+        }))
+        return new Graph(nodes, parsed.edges, taskGraphOptions)
       }
     }
   } catch {

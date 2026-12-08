@@ -116,6 +116,82 @@ describe('Graph redundant edge detection', () => {
   })
 })
 
+describe('Graph task completion', () => {
+  const buildTaskGraph = (): Graph => new Graph(
+    [
+      { id: 'a', label: 'A', completed: false },
+      { id: 'b', label: 'B', completed: false },
+      { id: 'c', label: 'C', completed: false },
+      { id: 'd', label: 'D', completed: false },
+    ],
+    [
+      { id: 'ab', sourceNodeId: 'a', targetNodeId: 'b' },
+      { id: 'ac', sourceNodeId: 'a', targetNodeId: 'c' },
+      { id: 'bd', sourceNodeId: 'b', targetNodeId: 'd' },
+      { id: 'cd', sourceNodeId: 'c', targetNodeId: 'd' },
+    ],
+  )
+
+  it('lists unique direct predecessor ids', () => {
+    const graph = new Graph(
+      [
+        { id: 'a', label: 'A' },
+        { id: 'b', label: 'B' },
+        { id: 'c', label: 'C' },
+      ],
+      [
+        { id: 'ac', sourceNodeId: 'a', targetNodeId: 'c' },
+        { id: 'bc', sourceNodeId: 'b', targetNodeId: 'c' },
+        { id: 'ab', sourceNodeId: 'a', targetNodeId: 'b' },
+      ],
+    )
+
+    expect(graph.getPredecessorIds('c')).toEqual(['a', 'b'])
+    expect(graph.getPredecessorIds('a')).toEqual([])
+  })
+
+  it('marks a node ready only when every predecessor is complete', () => {
+    const graph = buildTaskGraph()
+
+    expect(graph.isNodeReady('a')).toBe(true)
+    expect(graph.isNodeReady('b')).toBe(false)
+
+    graph.updateNodeCompleted('a', true)
+    expect(graph.isNodeReady('b')).toBe(true)
+    expect(graph.isNodeReady('c')).toBe(true)
+    expect(graph.isNodeReady('d')).toBe(false)
+
+    graph.updateNodeCompleted('b', true)
+    graph.updateNodeCompleted('c', true)
+    expect(graph.isNodeReady('d')).toBe(true)
+
+    graph.updateNodeCompleted('c', false)
+    expect(graph.isNodeReady('d')).toBe(false)
+  })
+
+  it('rejects completion changes for unknown nodes', () => {
+    const graph = buildTaskGraph()
+
+    expect(() => graph.updateNodeCompleted('missing', true)).toThrow(/unknown node/)
+    expect(() => graph.getPredecessorIds('missing')).toThrow(/unknown node/)
+    expect(() => graph.isNodeReady('missing')).toThrow(/unknown node/)
+  })
+
+  it('uses the configured defaults for new nodes', () => {
+    const graph = new Graph([], [], {
+      defaultNodeCompleted: false,
+      newNodeLabel: 'New task',
+    })
+
+    const first = graph.addNode()
+    const second = graph.addNode()
+
+    expect(first.completed).toBe(false)
+    expect(first.label).toBe('New task')
+    expect(second.label).toBe('New task 2')
+  })
+})
+
 describe('Graph duplicate edge prevention', () => {
   const buildGraph = (): Graph => new Graph(
     [

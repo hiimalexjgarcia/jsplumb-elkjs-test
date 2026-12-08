@@ -47,7 +47,11 @@ export class GraphCanvas {
         this.onStatus(`Zoom ${Math.round(zoom * 100)}%`)
       },
     )
-    this.interactions = new GraphInteractionController(container, graph)
+    this.interactions = new GraphInteractionController(container, graph, {
+      onGraphChange: () => {
+        this.render().catch(console.error)
+      },
+    })
     this.dragController = new GraphNodeDragController(
       container,
       graph,

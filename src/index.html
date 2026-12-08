@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>jsplumb-elkjs-test</title>
+    <title>Task graph</title>
       <style>
       .github-ribbon { position: fixed; top: 0; right: 0; z-index: 1031; width: 149px; height: 149px; overflow: hidden; }
       .github-ribbon span { position: absolute; top: 38px; right: -42px; transform: rotate(45deg); background: #121621; color: #fff; padding: 4px 48px; font-size: 12px; font-weight: 600; box-shadow: 0 2px 4px rgba(0,0,0,.3); }
@@ -15,13 +15,13 @@
 
   </head>
   <body>
-    <main id="graph-editor" role="application" aria-label="Graph editor workspace">
-      <a href="#graph-viewport" class="visually-hidden-focusable">Skip to graph canvas</a>
-      <div class="d-flex flex-wrap align-items-center gap-2 m-3 graph-toolbar" role="toolbar" aria-label="Graph editor controls">
-        <button id="add-node" class="btn btn-sm btn-primary" type="button" aria-label="Add node" aria-keyshortcuts="N" title="Add node (N)">
+    <main id="graph-editor" role="application" aria-label="Task graph workspace">
+      <a href="#graph-viewport" class="visually-hidden-focusable">Skip to task graph</a>
+      <div class="d-flex flex-wrap align-items-center gap-2 m-3 graph-toolbar" role="toolbar" aria-label="Task graph controls">
+        <button id="add-node" class="btn btn-sm btn-primary" type="button" aria-label="Add task" aria-keyshortcuts="N" title="Add task (N)">
           <i class="bi bi-plus-lg" aria-hidden="true"></i>
         </button>
-        <button id="show-graph" class="btn btn-sm btn-secondary" type="button" aria-label="View graph JSON" aria-keyshortcuts="G" title="View graph JSON (G)">
+        <button id="show-graph" class="btn btn-sm btn-secondary" type="button" aria-label="View task graph JSON" aria-keyshortcuts="G" title="View task graph JSON (G)">
           <i class="bi bi-braces" aria-hidden="true"></i>
         </button>
 
@@ -49,19 +49,19 @@
             <option value="box">Box</option>
           </select>
         </label>
-        <button id="connect-mode" class="btn btn-sm btn-outline-primary" type="button" aria-pressed="false" aria-label="Connect nodes" aria-keyshortcuts="C" title="Select a node, then connect (C)">
+        <button id="connect-mode" class="btn btn-sm btn-outline-primary" type="button" aria-pressed="false" aria-label="Connect tasks" aria-keyshortcuts="C" title="Select a task, then connect (C)">
           <i class="bi bi-link-45deg" aria-hidden="true"></i>
         </button>
-        <button id="edit-selected" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Edit selected" aria-keyshortcuts="E" title="Edit selected (E)" disabled>
+        <button id="edit-selected" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Edit selected task" aria-keyshortcuts="E" title="Edit selected task (E)" disabled>
           <i class="bi bi-pencil" aria-hidden="true"></i>
         </button>
-        <button id="delete-selected" class="btn btn-sm btn-outline-danger" type="button" aria-label="Delete selected" aria-keyshortcuts="Delete" title="Delete selected (Delete)" disabled>
+        <button id="delete-selected" class="btn btn-sm btn-outline-danger" type="button" aria-label="Delete selected task" aria-keyshortcuts="Delete" title="Delete selected task (Delete)" disabled>
           <i class="bi bi-trash" aria-hidden="true"></i>
         </button>
-        <button id="insert-node-selected" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Insert node" title="Insert node between connected nodes" disabled>
+        <button id="insert-node-selected" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Insert task" title="Insert task between connected tasks" disabled>
           <i class="bi bi-diagram-2" aria-hidden="true"></i>
         </button>
-        <div class="btn-group" role="group" aria-label="Graph zoom">
+        <div class="btn-group" role="group" aria-label="Task graph zoom">
           <button id="zoom-out" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Zoom out" aria-keyshortcuts="-" title="Zoom out (-)">
             <i class="bi bi-dash-lg" aria-hidden="true"></i>
           </button>
@@ -83,20 +83,20 @@
           <button id="close-shortcuts" type="button" class="btn-close btn-close-sm" aria-label="Close shortcuts"></button>
         </div>
         <ul class="graph-shortcuts__list">
-          <li><kbd>N</kbd> Add node</li>
+          <li><kbd>N</kbd> Add task</li>
           <li><kbd>Delete</kbd> Delete selection</li>
-          <li><kbd>E</kbd> Edit selected</li>
+          <li><kbd>E</kbd> Edit selected task</li>
           <li><kbd>C</kbd> Connect mode</li>
           <li><kbd>F</kbd> Fit graph</li>
           <li><kbd>+</kbd> / <kbd>-</kbd> Zoom in / out</li>
-          <li><kbd>G</kbd> View graph JSON</li>
+          <li><kbd>G</kbd> View task graph JSON</li>
           <li><kbd>Esc</kbd> Clear selection / cancel</li>
           <li><kbd>?</kbd> Toggle this help</li>
         </ul>
-        <p class="graph-shortcuts__hint small text-secondary mb-0 mt-2">Tip: right-click a node or edge for more actions. Drag the dot to connect.</p>
+        <p class="graph-shortcuts__hint small text-secondary mb-0 mt-2">Tip: check a task to unlock tasks that depend on it. Right-click a task or edge for more actions.</p>
       </div>
-      <div id="graph-viewport" class="graph-viewport" role="region" aria-label="Graph workspace">
-        <div class="position-absolute top-50 start-50 translate-middle text-secondary small" id="graph-empty-state">No nodes yet. Use “Add node” to start.</div>
+      <div id="graph-viewport" class="graph-viewport" role="region" aria-label="Task graph workspace">
+        <div class="position-absolute top-50 start-50 translate-middle text-secondary small" id="graph-empty-state">No tasks yet. Use “Add task” to start.</div>
         <div id="graph-surface" class="graph-surface">
           <div id="graph-canvas"></div>
         </div>
@@ -111,11 +111,11 @@
         <div class="modal-dialog modal-dialog-scrollable modal-lg">
           <div class="modal-content">
             <div class="modal-header">
-              <h1 id="graph-modal-title" class="modal-title fs-5">Graph JSON</h1>
+              <h1 id="graph-modal-title" class="modal-title fs-5">Task graph JSON</h1>
               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-              <p class="small text-secondary">Developer view of the current graph state.</p>
+              <p class="small text-secondary">Developer view of the current task graph state.</p>
               <pre id="graph-dump" class="mb-0"></pre>
             </div>
             <div class="modal-footer">

@@ -42,6 +42,30 @@ graph.updateNodeLabel(node.id, 'Renamed')
 
 Positions are optional. Isolated nodes keep the position you give them; connected nodes are positioned by the layout engine.
 
+### Task completion
+
+A node with a `completed` value renders a completion checkbox. The demo uses
+this to build a task graph, where an edge `A → B` means B depends on A:
+
+```ts
+const graph = new Graph(
+  [
+    { id: 'plan', label: 'Plan project', completed: true },
+    { id: 'build', label: 'Build app', completed: false },
+  ],
+  [{ id: 'plan-build', sourceNodeId: 'plan', targetNodeId: 'build' }],
+  { defaultNodeCompleted: false, newNodeLabel: 'New task' },
+)
+
+graph.updateNodeCompleted('plan', true)
+graph.getPredecessorIds('build') // ['plan']
+graph.isNodeReady('build')       // true once every predecessor is complete
+```
+
+A task is ready when all of its direct predecessors are complete. When it is
+not ready, the renderer dims the node and disables its checkbox. Nodes without a
+`completed` value keep rendering as plain nodes without a checkbox.
+
 Invalid operations throw an error:
 
 ```ts

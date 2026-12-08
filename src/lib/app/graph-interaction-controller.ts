@@ -1,11 +1,16 @@
 import type { Graph } from '../graph/graph'
 import { isEditablePath, nodeFromPathOrPoint } from './graph-dom'
 
+export interface GraphInteractionCallbacks {
+  /** Called after a node interaction mutates the graph model. */
+  onGraphChange?: () => void
+}
+
 /**
- * Node-level interaction wiring: focus management and label edits.
+ * Node-level interaction wiring: focus management, label edits and completion.
  *
  * Connection endpoints are plain CSS dots (see `graph-connection-controller`).
- * This controller owns focus and label edits only.
+ * This controller owns focus, label edits and task completion only.
  */
 export class GraphInteractionController {
   private mounted = false
@@ -21,6 +26,7 @@ export class GraphInteractionController {
   constructor(
     private readonly container: HTMLDivElement,
     private readonly graph: Graph,
+    private readonly callbacks: GraphInteractionCallbacks = {},
   ) {}
 
   mount(): void {
@@ -38,6 +44,10 @@ export class GraphInteractionController {
   attachNode(node: HTMLElementTagNameMap['graph-node'], id: string): void {
     node.addEventListener('label-change', ({ detail }) => {
       this.graph.updateNodeLabel(id, detail.label)
+    })
+    node.addEventListener('completion-change', ({ detail }) => {
+      this.graph.updateNodeCompleted(id, detail.completed)
+      this.callbacks.onGraphChange?.()
     })
   }
 
