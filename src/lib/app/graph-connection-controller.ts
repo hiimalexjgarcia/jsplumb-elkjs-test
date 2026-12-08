@@ -1,5 +1,5 @@
-import type { Graph, GraphNode, GraphPosition } from '../graph/graph'
-import { graphNodeHeight, graphNodeWidth } from '../graph/node-geometry'
+import type { Graph, GraphNode, GraphPosition, Point } from '../graph/graph'
+import { nodePositionFromCenter } from '../graph/node-geometry'
 import {
   endpointFromPath,
   isEditablePath,
@@ -12,13 +12,8 @@ import {
 /** Pointer travel (in CSS pixels) before a press turns into a connection drag. */
 const dragStartThresholdPx = 3
 
-export interface ConnectionPoint {
-  x: number
-  y: number
-}
-
 /** Canvas-space centre of a node element. */
-export function nodeCenter(node: GraphNodeElement): ConnectionPoint {
+export function nodeCenter(node: GraphNodeElement): Point {
   return {
     x: node.offsetLeft + node.offsetWidth / 2,
     y: node.offsetTop + node.offsetHeight / 2,
@@ -26,6 +21,12 @@ export function nodeCenter(node: GraphNodeElement): ConnectionPoint {
 }
 
 export type ConnectionDropKind = 'connect' | 'self' | 'duplicate' | 'cycle'
+
+const connectionDropMessages: Record<Exclude<ConnectionDropKind, 'connect'>, string> = {
+  self: 'Choose a different target node.',
+  duplicate: 'Those nodes are already connected.',
+  cycle: 'That connection would create a cycle.',
+}
 
 /** Classify a potential source→target connection against the graph rules. */
 export function classifyConnectionDrop(
@@ -45,11 +46,31 @@ export function classifyConnectionDrop(
   return 'connect'
 }
 
+export type ConnectionResult = { ok: true } | { ok: false; message: string }
+
+/** Add an edge if the graph rules allow it, otherwise return a user-facing reason. */
+export function connectNodes(graph: Graph, sourceId: string, targetId: string): ConnectionResult {
+  const kind = classifyConnectionDrop(graph, sourceId, targetId)
+  if (kind !== 'connect') {
+    return { ok: false, message: connectionDropMessages[kind] }
+  }
+
+  try {
+    graph.addEdge(sourceId, targetId)
+    return { ok: true }
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : 'Could not connect those nodes.',
+    }
+  }
+}
+
 interface ConnectionDrag {
   sourceId: string
   source: GraphNodeElement
   pointerId: number
-  startClient: ConnectionPoint
+  startClient: Point
   moved: boolean
 }
 
@@ -189,7 +210,7 @@ export class GraphConnectionController {
     }
   }
 
-  private finishDrag(drag: ConnectionDrag, client: ConnectionPoint): void {
+  private finishDrag(drag: ConnectionDrag, client: Point): void {
     this.drag = undefined
     this.clearPreview()
     if (drag.source.hasPointerCapture(drag.pointerId)) {
@@ -212,32 +233,18 @@ export class GraphConnectionController {
   }
 
   private connectToNode(sourceId: string, targetId: string): void {
-    const kind = classifyConnectionDrop(this.callbacks.graph, sourceId, targetId)
-    if (kind === 'self') {
-      this.callbacks.onStatus('Choose a different target node.')
-      return
-    }
-    if (kind === 'duplicate') {
-      this.callbacks.onStatus('Those nodes are already connected.')
-      return
-    }
-    if (kind === 'cycle') {
-      this.callbacks.onStatus('That connection would create a cycle.')
+    const result = connectNodes(this.callbacks.graph, sourceId, targetId)
+    if (!result.ok) {
+      this.callbacks.onStatus(result.message)
       return
     }
 
-    try {
-      this.callbacks.graph.addEdge(sourceId, targetId)
-    } catch (error) {
-      this.callbacks.onStatus(error instanceof Error ? error.message : 'Could not connect those nodes.')
-      return
-    }
     this.callbacks.onSelectNode(targetId)
     this.callbacks.onStatus('Connected.')
     this.callbacks.render()
   }
 
-  private createNodeAt(sourceId: string, client: ConnectionPoint): void {
+  private createNodeAt(sourceId: string, client: Point): void {
     if (isGraphElementAtPoint(client.x, client.y)) {
       return
     }
@@ -247,10 +254,7 @@ export class GraphConnectionController {
     }
 
     this.callbacks.onStatus('Creating connected node...')
-    this.callbacks.addConnectedNode(sourceId, {
-      x: Math.max(0, point.x - graphNodeWidth / 2),
-      y: Math.max(0, point.y - graphNodeHeight / 2),
-    }).then((node) => {
+    this.callbacks.addConnectedNode(sourceId, nodePositionFromCenter(point)).then((node) => {
       this.callbacks.onSelectNode(node.id)
       this.callbacks.onStatus('Connected.')
     }).catch((error: unknown) => {
@@ -259,7 +263,7 @@ export class GraphConnectionController {
     })
   }
 
-  private updatePreview(drag: ConnectionDrag, client: ConnectionPoint): void {
+  private updatePreview(drag: ConnectionDrag, client: Point): void {
     const line = this.ensurePreview()
     const start = nodeCenter(drag.source)
     const end = this.callbacks.canvasPointFromClient(client.x, client.y)

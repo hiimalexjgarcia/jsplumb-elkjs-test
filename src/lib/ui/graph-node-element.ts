@@ -1,5 +1,3 @@
-export {}
-
 interface LabelChangeDetail {
   label: string
 }

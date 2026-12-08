@@ -1,11 +1,12 @@
 import Modal from 'bootstrap/js/dist/modal'
 import { GraphContextMenu } from '../ui/graph-context-menu'
-import { graphNodeHeight, graphNodeWidth } from '../graph/node-geometry'
+import { nodePositionFromCenter } from '../graph/node-geometry'
 import type { Graph, GraphPosition } from '../graph/graph'
+import type { LayoutAlgorithm, LayoutDirection } from '../layout/elk-layout'
 import { GraphCanvas } from './graph-canvas'
-import { GraphSelectionController } from './graph-selection-controller'
+import { GraphSelectionController, type UndoAction } from './graph-selection-controller'
 import { LongPressDetector } from './long-press-detector'
-import { edgeFromPath, isEditablePath, nodeAtPoint, nodeFromPath } from './graph-dom'
+import { edgeFromPath, isEditablePath, nodeFromPath, nodeFromPathOrPoint } from './graph-dom'
 
 /** How long the transient "Zoom N%" status stays before it is cleared. */
 const zoomStatusDurationMs = 1500
@@ -18,8 +19,6 @@ type GraphEditorAction =
   | { type: 'insert-node'; edgeId: string }
   | { type: 'add-node'; position: GraphPosition }
   | { type: 'connect-node'; nodeId: string }
-
-type UndoAction = { snapshot: { nodes: { id: string; label: string; position?: { x: number; y: number } }[]; edges: { id: string; sourceNodeId: string; targetNodeId: string }[] }; message: string }
 
 function requireElement<T extends Element>(root: ParentNode, selector: string): T {
   const element = root.querySelector<T>(selector)
@@ -98,25 +97,29 @@ export class GraphEditor {
     this.canvas = new GraphCanvas(
       this.container,
       graph,
-      requireElement(root, '#graph-viewport'),
+      this.viewport,
       requireElement(root, '#graph-surface'),
       (message) => this.setStatus(message),
       (nodeId) => this.selection.selectNode(nodeId),
-      { layoutDirection: this.layoutDirectionSelect.value as 'DOWN' | 'RIGHT' | 'UP' | 'LEFT', layoutAlgorithm: this.layoutAlgorithmSelect.value as any },
+      {
+        layoutDirection: this.layoutDirectionSelect.value as LayoutDirection,
+        layoutAlgorithm: this.layoutAlgorithmSelect.value as LayoutAlgorithm,
+      },
     )
-    this.selection = new GraphSelectionController(
-      this.container,
+    this.selection = new GraphSelectionController({
+      container: this.container,
       graph,
-      this.canvas,
-      this.connectModeButton,
-      this.editSelectedButton,
-      this.deleteSelectedButton,
-      this.insertSelectedButton,
-      this.actionStatus,
-      (message) => this.setSelectionStatus(message),
-      (action) => { this.lastUndo = action },
-      (message, options) => this.setStatus(message, options),
-    )
+      canvas: this.canvas,
+      buttons: {
+        connect: this.connectModeButton,
+        edit: this.editSelectedButton,
+        delete: this.deleteSelectedButton,
+        insert: this.insertSelectedButton,
+      },
+      onSelectionStatus: (message) => this.setSelectionStatus(message),
+      onUndoAction: (action) => { this.lastUndo = action },
+      onStatus: (message, options) => this.setStatus(message, options),
+    })
     this.contextMenu = new GraphContextMenu<GraphEditorAction>((action) => this.handleContextAction(action))
   }
 
@@ -173,7 +176,7 @@ export class GraphEditor {
       }
     }, { signal: listeners.signal })
 
-    this.addNodeButton.addEventListener('click', () => this.addNode(), { signal: listeners.signal })
+    this.addNodeButton.addEventListener('click', () => this.toggleAddNodePlacement(), { signal: listeners.signal })
 
     this.connectModeButton.addEventListener('click', () => {
       this.selection.toggleConnectMode()
@@ -197,12 +200,12 @@ export class GraphEditor {
     this.toggleShortcutsButton.addEventListener('click', () => this.toggleShortcuts(), { signal: listeners.signal })
     this.closeShortcutsButton?.addEventListener('click', () => this.setShortcutsVisible(false), { signal: listeners.signal })
     this.layoutDirectionSelect.addEventListener('change', () => {
-      const value = this.layoutDirectionSelect.value as 'DOWN' | 'RIGHT' | 'UP' | 'LEFT'
+      const value = this.layoutDirectionSelect.value as LayoutDirection
       this.canvas.setLayoutDirection(value)
       this.setStatus(`Layout: ${value.toLowerCase()}.`, { transient: true })
     }, { signal: listeners.signal })
     this.layoutAlgorithmSelect.addEventListener('change', () => {
-      this.canvas.setLayoutAlgorithm(this.layoutAlgorithmSelect.value as any)
+      this.canvas.setLayoutAlgorithm(this.layoutAlgorithmSelect.value as LayoutAlgorithm)
       this.setStatus(`Algorithm: ${this.layoutAlgorithmSelect.value}.`, { transient: true })
     }, { signal: listeners.signal })
 
@@ -220,7 +223,7 @@ export class GraphEditor {
     this.syncAddNodeButton()
   }
 
-  private addNode(): void {
+  private toggleAddNodePlacement(): void {
     if (this.selection.selectionType === 'edge') {
       this.selection.insertSelectedEdge()
       this.setStatus('Node inserted on edge.', { transient: true })
@@ -237,6 +240,16 @@ export class GraphEditor {
         }
       }, actionStatusDurationMs)
     }
+  }
+
+  /** Add a node, render it, select it, and prompt for its label. */
+  private placeNode(position: GraphPosition): void {
+    const node = this.graph.addNode(position)
+    this.canvas.render().catch(console.error)
+    this.selection.selectNode(node.id)
+    this.setStatus('Node added.', { transient: true })
+    this.focusAddNode()
+    requestAnimationFrame(() => this.canvas.getNodeElement(node.id)?.editLabel())
   }
 
   private showGraph(): void {
@@ -277,7 +290,7 @@ export class GraphEditor {
       case 'n':
       case 'N':
         event.preventDefault()
-        this.addNode()
+        this.toggleAddNodePlacement()
         break
       case 'Delete':
       case 'Backspace':
@@ -384,7 +397,7 @@ export class GraphEditor {
 
   private showContextMenuAt(path: EventTarget[], x: number, y: number): void {
     const edge = edgeFromPath(path)
-    const node = nodeFromPath(path) ?? nodeAtPoint(this.container, x, y)
+    const node = nodeFromPathOrPoint(path, this.container, x, y)
 
     if (node) {
       this.showNodeContextMenu(node, x, y)
@@ -395,12 +408,8 @@ export class GraphEditor {
       if (!point) {
         return
       }
-      const position = {
-        x: Math.max(0, point.x - graphNodeWidth / 2),
-        y: Math.max(0, point.y - graphNodeHeight / 2),
-      }
       this.contextMenu.show([
-        { label: 'Add node', action: { type: 'add-node', position } },
+        { label: 'Add node', action: { type: 'add-node', position: nodePositionFromCenter(point) } },
       ], x, y, this.addNodeButton)
     }
   }
@@ -476,38 +485,24 @@ export class GraphEditor {
         break
       }
       case 'add-node': {
-        const node = this.graph.addNode(action.position)
-        this.focusAddNode()
-        this.canvas.render().catch(console.error)
-        this.selection.selectNode(node.id)
-        this.setStatus('Node added.', { transient: true })
-        // Prompt for a label immediately to avoid generic "New node" clutter.
-        requestAnimationFrame(() => this.canvas.getNodeElement(node.id)?.editLabel())
+        this.placeNode(action.position)
         break
       }
     }
   }
 
   private handleCanvasClick(event: MouseEvent): void {
+    const path = event.composedPath()
+    const node = nodeFromPathOrPoint(path, this.container, event.clientX, event.clientY)
+    const edge = edgeFromPath(path)
+
     if (this.pendingAddNode) {
-      const path = event.composedPath()
-      const node = nodeFromPath(path) ?? nodeAtPoint(this.container, event.clientX, event.clientY)
-      const edge = edgeFromPath(path)
       if (!node && !edge) {
         const point = this.canvas.canvasPointFromClient(event.clientX, event.clientY)
         if (point) {
-          const position = {
-            x: Math.max(0, point.x - graphNodeWidth / 2),
-            y: Math.max(0, point.y - graphNodeHeight / 2),
-          }
-          const added = this.graph.addNode(position)
-          this.canvas.render().catch(console.error)
           this.pendingAddNode = false
           this.syncAddNodeButton()
-          this.selection.selectNode(added.id)
-          this.setStatus('Node added.', { transient: true })
-          this.focusAddNode()
-          requestAnimationFrame(() => this.canvas.getNodeElement(added.id)?.editLabel())
+          this.placeNode(nodePositionFromCenter(point))
           return
         }
       }
@@ -517,9 +512,6 @@ export class GraphEditor {
       this.syncAddNodeButton()
       this.setStatus('Node placement canceled.', { transient: true })
     }
-    const path = event.composedPath()
-    const node = nodeFromPath(path) ?? nodeAtPoint(this.container, event.clientX, event.clientY)
-    const edge = edgeFromPath(path)
     this.selection.handleCanvasClick(event, node, edge)
   }
 

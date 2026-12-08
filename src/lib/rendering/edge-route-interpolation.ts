@@ -1,5 +1,5 @@
+import type { Point } from '../graph/graph'
 import type { EdgeRoute } from '../layout/elk-layout'
-import type { Point } from '../layout/elk-layout'
 
 const interpolationPointCount = 16
 

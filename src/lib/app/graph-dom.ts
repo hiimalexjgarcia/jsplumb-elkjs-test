@@ -1,7 +1,7 @@
 export type GraphNodeElement = HTMLElementTagNameMap['graph-node']
 
 /** Elements that count as "the graph" for hit-testing empty canvas space. */
-export const GRAPH_ELEMENT_SELECTOR = 'graph-node, .graph-endpoint, .graph-edges path[data-edge-id]'
+const GRAPH_ELEMENT_SELECTOR = 'graph-node, .graph-endpoint, .graph-edges path[data-edge-id]'
 
 /** The graph-node element on an event path, if any (pierces shadow DOM). */
 export function nodeFromPath(path: EventTarget[]): GraphNodeElement | undefined {
@@ -34,6 +34,16 @@ export function nodeAtPoint(container: ParentNode, x: number, y: number): GraphN
       const bounds = node.getBoundingClientRect()
       return x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom
     })
+}
+
+/** The node targeted by an event, falling back to a hit-test at its client point. */
+export function nodeFromPathOrPoint(
+  path: EventTarget[],
+  container: ParentNode,
+  x: number,
+  y: number,
+): GraphNodeElement | undefined {
+  return nodeFromPath(path) ?? nodeAtPoint(container, x, y)
 }
 
 /** True when the event path targets a text-entry field (input/textarea/contenteditable). */

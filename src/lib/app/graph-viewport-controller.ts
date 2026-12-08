@@ -1,10 +1,6 @@
-import type { GraphPosition } from '../graph/graph'
+import type { GraphPosition, Point } from '../graph/graph'
+import { isGraphElementAtPoint } from './graph-dom'
 import { getPanForZoomAnchor, viewportPointToCanvasPoint } from './graph-viewport-transform'
-
-interface PointerPosition {
-  x: number
-  y: number
-}
 
 interface PinchStart {
   distance: number
@@ -21,14 +17,14 @@ const fitViewportPadding = 24
 const panMoveThresholdPx = 8
 
 export class GraphViewportController {
-  private readonly pointers = new Map<number, PointerPosition>()
+  private readonly pointers = new Map<number, Point>()
   private readonly coarsePointer = window.matchMedia('(pointer: coarse)').matches
   private zoom = 1
-  private pan: GraphPosition = { x: 0, y: 0 }
+  private pan: Point = { x: 0, y: 0 }
   private contentWidth = 0
   private contentHeight = 0
   private panPointerId?: number
-  private panStart?: { point: PointerPosition; pan: GraphPosition }
+  private panStart?: { point: Point; pan: Point }
   private panMoved = false
   private suppressClick = false
   private suppressClickTimer?: number
@@ -124,6 +120,10 @@ export class GraphViewportController {
    * that follows the pointer sequence is not mistaken for a tap/selection.
    */
   suppressClickOnce(): void {
+    this.suppressNextClick()
+  }
+
+  private suppressNextClick(): void {
     this.suppressClick = true
     window.clearTimeout(this.suppressClickTimer)
     this.suppressClickTimer = window.setTimeout(() => {
@@ -156,11 +156,13 @@ export class GraphViewportController {
   }
 
   zoomIn(): void {
-    this.zoomAt(this.zoom * buttonZoomFactor, this.viewportCenterX(), this.viewportCenterY())
+    const center = this.viewportCenter()
+    this.zoomAt(this.zoom * buttonZoomFactor, center.x, center.y)
   }
 
   zoomOut(): void {
-    this.zoomAt(this.zoom / buttonZoomFactor, this.viewportCenterX(), this.viewportCenterY())
+    const center = this.viewportCenter()
+    this.zoomAt(this.zoom / buttonZoomFactor, center.x, center.y)
   }
 
   fitToScreen(): void {
@@ -240,12 +242,7 @@ export class GraphViewportController {
     }
 
     if (event.pointerId === this.panPointerId && this.panMoved) {
-      this.suppressClick = true
-      window.clearTimeout(this.suppressClickTimer)
-      this.suppressClickTimer = window.setTimeout(() => {
-        this.suppressClick = false
-        this.suppressClickTimer = undefined
-      }, 0)
+      this.suppressNextClick()
     }
 
     this.pointers.delete(event.pointerId)
@@ -276,7 +273,7 @@ export class GraphViewportController {
   }
 
   /** Midpoint of two pointers, in viewport-local coordinates. */
-  private pointerCenter(first: PointerPosition, second: PointerPosition): PointerPosition {
+  private pointerCenter(first: Point, second: Point): Point {
     const bounds = this.viewport.getBoundingClientRect()
     return {
       x: (first.x + second.x) / 2 - bounds.left - this.viewport.clientLeft,
@@ -323,16 +320,14 @@ export class GraphViewportController {
   }
 
   private isEmptyCanvasPoint(clientX: number, clientY: number): boolean {
-    const target = document.elementFromPoint(clientX, clientY)
-    return target !== null
-      && !target.closest('graph-node, .graph-endpoint, .graph-edges path[data-edge-id]')
+    return !isGraphElementAtPoint(clientX, clientY)
   }
 
-  private viewportCenterX(): number {
-    return this.viewport.getBoundingClientRect().left + this.viewport.clientLeft + this.viewport.clientWidth / 2
-  }
-
-  private viewportCenterY(): number {
-    return this.viewport.getBoundingClientRect().top + this.viewport.clientTop + this.viewport.clientHeight / 2
+  private viewportCenter(): Point {
+    const bounds = this.viewport.getBoundingClientRect()
+    return {
+      x: bounds.left + this.viewport.clientLeft + this.viewport.clientWidth / 2,
+      y: bounds.top + this.viewport.clientTop + this.viewport.clientHeight / 2,
+    }
   }
 }

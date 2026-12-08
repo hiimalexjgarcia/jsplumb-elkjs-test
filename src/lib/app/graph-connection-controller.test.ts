@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Graph } from '../graph/graph'
-import { classifyConnectionDrop } from './graph-connection-controller'
+import { classifyConnectionDrop, connectNodes } from './graph-connection-controller'
 
 function graphFixture(): Graph {
   return new Graph(
@@ -33,5 +33,25 @@ describe('classifyConnectionDrop', () => {
   it('returns "cycle" when the edge would close a loop', () => {
     // c→a would create a→b→c→a.
     expect(classifyConnectionDrop(graphFixture(), 'c', 'a')).toBe('cycle')
+  })
+})
+
+describe('connectNodes', () => {
+  it('adds a valid edge and reports success', () => {
+    const graph = graphFixture()
+
+    expect(connectNodes(graph, 'a', 'c')).toEqual({ ok: true })
+    expect(graph.edges.some(({ sourceNodeId, targetNodeId }) =>
+      sourceNodeId === 'a' && targetNodeId === 'c')).toBe(true)
+  })
+
+  it('returns a user-facing reason without changing the graph when invalid', () => {
+    const graph = graphFixture()
+
+    expect(connectNodes(graph, 'a', 'b')).toEqual({
+      ok: false,
+      message: 'Those nodes are already connected.',
+    })
+    expect(graph.edges).toHaveLength(2)
   })
 })

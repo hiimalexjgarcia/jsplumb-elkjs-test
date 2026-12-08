@@ -42,50 +42,48 @@ export class GraphSceneRenderer {
   }
 
   sync(graph: Graph, layout: GraphLayout, interactions: GraphInteractionController): boolean {
-    let firstRender = false
-    interactions.withEventsSuppressed(() => {
-      const currentNodeIds = new Set(graph.nodes.map(({ id }) => id))
-      this.nodeElements.forEach((node, id) => {
-        if (!currentNodeIds.has(id)) {
-          node.remove()
-          this.nodeElements.delete(id)
-        }
-      })
-
-      const connectedNodeIds = graph.getConnectedNodeIds()
-      graph.nodes.forEach(({ id, label }) => {
-        const position = this.getNodeLayout(layout, id)
-        let node = this.nodeElements.get(id)
-        if (!node) {
-          node = this.createNode(id, label, position, interactions)
-          this.nodeElements.set(id, node)
-        } else if (node.getLabel() !== label) {
-          node.setLabel(label)
-        }
-
-        node.style.width = `${position.width}px`
-        node.style.height = `${position.height}px`
-        node.setAttribute('role', 'button')
-        node.setAttribute('aria-label', `Node: ${label}`)
-        node.classList.toggle('graph-node-draggable', !connectedNodeIds.has(id))
-      })
-
-      if (!this.renderedEdges) {
-        const getEdgeLabel = (edgeId: string): string => {
-          const edge = graph.edges.find((e) => e.id === edgeId)
-          if (!edge) return `Connection ${edgeId}`
-          const sourceNode = graph.nodes.find((n) => n.id === edge.sourceNodeId)
-          const targetNode = graph.nodes.find((n) => n.id === edge.targetNodeId)
-          const sourceLabel = sourceNode?.label || edge.sourceNodeId
-          const targetLabel = targetNode?.label || edge.targetNodeId
-          return `Edge from ${sourceLabel} to ${targetLabel}`
-        }
-        this.renderedEdges = renderEdgeRoutes(layout.edges, layout.width, layout.height, getEdgeLabel)
-        this.container.prepend(this.renderedEdges)
-        firstRender = true
+    const currentNodeIds = new Set(graph.nodes.map(({ id }) => id))
+    this.nodeElements.forEach((node, id) => {
+      if (!currentNodeIds.has(id)) {
+        node.remove()
+        this.nodeElements.delete(id)
       }
     })
-    return firstRender
+
+    const connectedNodeIds = graph.getConnectedNodeIds()
+    graph.nodes.forEach(({ id, label }) => {
+      const position = this.getNodeLayout(layout, id)
+      let node = this.nodeElements.get(id)
+      if (!node) {
+        node = this.createNode(id, label, position, interactions)
+        this.nodeElements.set(id, node)
+      } else if (node.getLabel() !== label) {
+        node.setLabel(label)
+      }
+
+      node.style.width = `${position.width}px`
+      node.style.height = `${position.height}px`
+      node.setAttribute('role', 'button')
+      node.setAttribute('aria-label', `Node: ${label}`)
+      node.classList.toggle('graph-node-draggable', !connectedNodeIds.has(id))
+    })
+
+    if (this.renderedEdges) {
+      return false
+    }
+
+    const getEdgeLabel = (edgeId: string): string => {
+      const edge = graph.edges.find((e) => e.id === edgeId)
+      if (!edge) return `Connection ${edgeId}`
+      const sourceNode = graph.nodes.find((n) => n.id === edge.sourceNodeId)
+      const targetNode = graph.nodes.find((n) => n.id === edge.targetNodeId)
+      const sourceLabel = sourceNode?.label || edge.sourceNodeId
+      const targetLabel = targetNode?.label || edge.targetNodeId
+      return `Edge from ${sourceLabel} to ${targetLabel}`
+    }
+    this.renderedEdges = renderEdgeRoutes(layout.edges, layout.width, layout.height, getEdgeLabel)
+    this.container.prepend(this.renderedEdges)
+    return true
   }
 
   private createNode(

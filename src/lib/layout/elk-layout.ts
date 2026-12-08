@@ -1,10 +1,5 @@
-import type { Graph } from '../graph/graph'
+import type { Graph, Point } from '../graph/graph'
 import { graphNodeHeight, graphNodeWidth } from '../graph/node-geometry'
-
-export interface Point {
-  x: number
-  y: number
-}
 
 type ElkLike = {
   layout(graph: Record<string, unknown>): Promise<{

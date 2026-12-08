@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { findFreeNodePosition, graphNodeHeight, graphNodeWidth } from './node-geometry'
+import {
+  findFreeNodePosition,
+  graphNodeHeight,
+  graphNodeWidth,
+  nodePositionFromCenter,
+} from './node-geometry'
+
+describe('nodePositionFromCenter', () => {
+  it('converts a centre point to the node top-left', () => {
+    expect(nodePositionFromCenter({ x: 200, y: 100 })).toEqual({
+      x: 200 - graphNodeWidth / 2,
+      y: 100 - graphNodeHeight / 2,
+    })
+  })
+
+  it('clamps the node to the canvas origin', () => {
+    expect(nodePositionFromCenter({ x: 10, y: 10 })).toEqual({ x: 0, y: 0 })
+  })
+})
 
 describe('findFreeNodePosition', () => {
   it('uses the first canvas slot when it is unoccupied', () => {

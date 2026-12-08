@@ -47,11 +47,7 @@ export class GraphCanvas {
         this.onStatus(`Zoom ${Math.round(zoom * 100)}%`)
       },
     )
-    this.interactions = new GraphInteractionController(
-      container,
-      graph,
-      this.scene.nodeElements,
-    )
+    this.interactions = new GraphInteractionController(container, graph)
     this.dragController = new GraphNodeDragController(
       container,
       graph,
@@ -185,30 +181,26 @@ export class GraphCanvas {
 
     const initialRender = this.scene.sync(this.graph, layout, this.interactions)
     const redundantIds = this.graph.findRedundantEdgeIds()
-
-    if (initialRender) {
-      this.transition.setRoutes(layout.edges)
-      this.scene.markRedundantEdges(redundantIds)
-      this.viewportController.fitToScreen()
-      return
-    }
-
     const edgeSvg = this.scene.edgeSvg
-    if (!edgeSvg) {
+
+    if (initialRender || !edgeSvg) {
+      if (initialRender) {
+        this.transition.setRoutes(layout.edges)
+      }
       this.scene.markRedundantEdges(redundantIds)
       this.viewportController.fitToScreen()
       return
     }
 
-    this.transition.animate(
-      edgeSvg,
-      this.scene.nodeElements,
-      this.graph.getConnectedNodeIds(),
-      this.graph.edges,
+    this.transition.animate({
+      svg: edgeSvg,
+      nodeElements: this.scene.nodeElements,
+      connectedNodeIds: this.graph.getConnectedNodeIds(),
+      edges: this.graph.edges,
       startPositions,
       startRoutes,
       layout,
-    )
+    })
     this.scene.markRedundantEdges(redundantIds)
     requestAnimationFrame(() => this.scene.markRedundantEdges(redundantIds))
   }

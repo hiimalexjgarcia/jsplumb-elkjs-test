@@ -1,9 +1,5 @@
+import type { Point } from '../graph/graph'
 import type { EdgeRoute } from '../layout/elk-layout'
-
-export interface Point {
-  x: number
-  y: number
-}
 
 export interface EdgeCrossing {
   sectionIndex: number

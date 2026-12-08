@@ -22,6 +22,16 @@ export function getMovedConnectedNodeIds(
   )
 }
 
+export interface LayoutTransitionParams {
+  svg: SVGSVGElement
+  nodeElements: Map<string, GraphNodeElement>
+  connectedNodeIds: ReadonlySet<string>
+  edges: GraphEdge[]
+  startPositions: Map<string, GraphPosition>
+  startRoutes: EdgeRoute[]
+  layout: GraphLayout
+}
+
 export class LayoutTransition {
   private currentRoutes: EdgeRoute[] = []
   private animationFrame?: number
@@ -41,15 +51,15 @@ export class LayoutTransition {
     }
   }
 
-  animate(
-    svg: SVGSVGElement,
-    nodeElements: Map<string, GraphNodeElement>,
-    connectedNodeIds: ReadonlySet<string>,
-    edges: GraphEdge[],
-    startPositions: Map<string, GraphPosition>,
-    startRoutes: EdgeRoute[],
-    layout: GraphLayout,
-  ): void {
+  animate({
+    svg,
+    nodeElements,
+    connectedNodeIds,
+    edges,
+    startPositions,
+    startRoutes,
+    layout,
+  }: LayoutTransitionParams): void {
     const movingConnectedNodeIds = getMovedConnectedNodeIds(
       connectedNodeIds,
       startPositions,
