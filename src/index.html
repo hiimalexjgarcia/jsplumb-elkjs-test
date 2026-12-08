@@ -21,11 +21,11 @@
         <button id="add-node" class="btn btn-sm btn-primary" type="button" aria-label="Add node" aria-keyshortcuts="N" title="Add node (N)">
           <i class="bi bi-plus-lg" aria-hidden="true"></i>
         </button>
-        <button id="show-graph" class="btn btn-sm btn-secondary" type="button" aria-label="Show graph" aria-keyshortcuts="G" title="Show graph (G)">
+        <button id="show-graph" class="btn btn-sm btn-secondary" type="button" aria-label="View graph JSON" aria-keyshortcuts="G" title="View graph JSON (G)">
           <i class="bi bi-braces" aria-hidden="true"></i>
         </button>
 
-        <button id="toggle-shortcuts" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Keyboard shortcuts" aria-keyshortcuts="?" title="Keyboard shortcuts (?)">
+        <button id="toggle-shortcuts" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Keyboard shortcuts" aria-keyshortcuts="?" aria-expanded="false" aria-controls="graph-shortcuts" title="Keyboard shortcuts (?)">
           <i class="bi bi-keyboard" aria-hidden="true"></i>
         </button>
 
@@ -49,7 +49,7 @@
             <option value="box">Box</option>
           </select>
         </label>
-        <button id="connect-mode" class="btn btn-sm btn-outline-primary" type="button" aria-pressed="false" aria-label="Connect" aria-keyshortcuts="C" title="Connect (C)" disabled>
+        <button id="connect-mode" class="btn btn-sm btn-outline-primary" type="button" aria-pressed="false" aria-label="Connect nodes" aria-keyshortcuts="C" title="Select a node, then connect (C)">
           <i class="bi bi-link-45deg" aria-hidden="true"></i>
         </button>
         <button id="edit-selected" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Edit selected" aria-keyshortcuts="E" title="Edit selected (E)" disabled>
@@ -75,9 +75,13 @@
       </div>
       <div class="graph-status-row">
         <span id="graph-action-status" class="small text-secondary" role="status" aria-live="polite"></span>
-      <span class="small text-secondary ms-2">Shortcuts: C connect, E edit, Del remove, N add node</span>
+        <span id="graph-selection-status" class="small text-secondary ms-2" aria-live="polite"></span>
       </div>
       <div id="graph-shortcuts" class="graph-shortcuts" role="dialog" aria-label="Keyboard shortcuts" hidden>
+        <div class="graph-shortcuts__header">
+          <span class="graph-shortcuts__title">Keyboard shortcuts</span>
+          <button id="close-shortcuts" type="button" class="btn-close btn-close-sm" aria-label="Close shortcuts"></button>
+        </div>
         <ul class="graph-shortcuts__list">
           <li><kbd>N</kbd> Add node</li>
           <li><kbd>Delete</kbd> Delete selection</li>
@@ -85,10 +89,11 @@
           <li><kbd>C</kbd> Connect mode</li>
           <li><kbd>F</kbd> Fit graph</li>
           <li><kbd>+</kbd> / <kbd>-</kbd> Zoom in / out</li>
-          <li><kbd>G</kbd> Show graph</li>
-          <li><kbd>Esc</kbd> Clear selection</li>
+          <li><kbd>G</kbd> View graph JSON</li>
+          <li><kbd>Esc</kbd> Clear selection / cancel</li>
           <li><kbd>?</kbd> Toggle this help</li>
         </ul>
+        <p class="graph-shortcuts__hint small text-secondary mb-0 mt-2">Tip: right-click a node or edge for more actions. Drag the dot to connect.</p>
       </div>
       <div id="graph-viewport" class="graph-viewport" role="region" aria-label="Graph workspace">
         <div class="position-absolute top-50 start-50 translate-middle text-secondary small" id="graph-empty-state">No nodes yet. Use “Add node” to start.</div>
@@ -106,11 +111,16 @@
         <div class="modal-dialog modal-dialog-scrollable modal-lg">
           <div class="modal-content">
             <div class="modal-header">
-              <h1 id="graph-modal-title" class="modal-title fs-5">Graph model</h1>
+              <h1 id="graph-modal-title" class="modal-title fs-5">Graph JSON</h1>
               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
+              <p class="small text-secondary">Developer view of the current graph state.</p>
               <pre id="graph-dump" class="mb-0"></pre>
+            </div>
+            <div class="modal-footer">
+              <button id="copy-graph-json" type="button" class="btn btn-sm btn-outline-secondary">Copy JSON</button>
+              <button type="button" class="btn btn-sm btn-primary" data-bs-dismiss="modal">Close</button>
             </div>
           </div>
         </div>

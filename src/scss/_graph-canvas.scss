@@ -31,6 +31,23 @@ graph-node:focus {
     outline-offset: 2px;
 }
 
+/* Comfortable hit targets across devices (WCAG 2.5.8 min 24px; 44px recommended). */
+.graph-toolbar .btn {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.graph-toolbar .form-select-sm {
+    min-height: 44px;
+}
+
+#add-node.active {
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.7);
+}
+
 .graph-edges path:focus-visible {
     outline: 2px solid #0d6efd;
     outline-offset: 4px;
@@ -145,6 +162,16 @@ graph-node.graph-node-selected {
     outline-offset: 2px;
 }
 
+@media (pointer: coarse) {
+    /* Larger node visual area for touch selection and editing. */
+    graph-node {
+        min-height: 44px;
+    }
+    graph-node::part(node) {
+        min-height: 44px;
+    }
+}
+
 /* Only isolated nodes can be dragged; connected nodes are laid out and locked. */
 graph-node.graph-node-draggable {
     cursor: grab;
@@ -231,6 +258,18 @@ graph-node,
     .graph-viewport {
         height: clamp(320px, calc(100dvh - 8rem), 760px);
     }
+
+    /* On small screens keep shortcuts from covering the canvas by default and
+       constrain to the available space when shown. */
+    .graph-shortcuts {
+        left: 0.75rem;
+        right: 0.75rem;
+        top: auto;
+        bottom: 0.75rem;
+        max-width: none;
+        max-height: 40dvh;
+        overflow: auto;
+    }
 }
 
 /* Status lives on its own row so feedback is always visible and never
@@ -249,6 +288,15 @@ graph-node,
     text-overflow: ellipsis;
     min-width: 0;
     display: block;
+    flex: 1 1 auto;
+}
+
+#graph-selection-status {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    flex: 0 1 auto;
 }
 
 /* Keyboard shortcuts help panel (toggled with ?) */
@@ -257,11 +305,25 @@ graph-node,
     right: 1rem;
     top: 7.5rem;
     z-index: 1050;
+    max-width: min(22rem, calc(100vw - 2rem));
     padding: 0.75rem 1rem;
     background: var(--bs-body-bg, #fff);
     border: 1px solid var(--bs-border-color, #dee2e6);
     border-radius: 0.5rem;
     box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+}
+
+.graph-shortcuts__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+}
+
+.graph-shortcuts__title {
+    font-weight: 600;
+    font-size: 0.9rem;
 }
 
 .graph-shortcuts__list {
@@ -279,10 +341,15 @@ graph-node,
     padding: 0.1rem 0.4rem;
     font-size: 0.75rem;
     text-align: center;
+    color: var(--bs-body-color, #212529);
     background: var(--bs-secondary-bg, #e9ecef);
     border: 1px solid var(--bs-border-color, #ced4da);
     border-bottom-width: 2px;
     border-radius: 0.25rem;
+}
+
+.graph-shortcuts__hint {
+    line-height: 1.3;
 }
 
 /* Skip link for keyboard navigation */

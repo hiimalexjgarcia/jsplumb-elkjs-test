@@ -9,6 +9,7 @@ import { edgeFromPath, isEditablePath, nodeAtPoint, nodeFromPath } from './graph
 
 /** How long the transient "Zoom N%" status stays before it is cleared. */
 const zoomStatusDurationMs = 1500
+const actionStatusDurationMs = 2200
 
 type GraphEditorAction =
   | { type: 'edit-node'; nodeId: string }
@@ -16,6 +17,9 @@ type GraphEditorAction =
   | { type: 'delete-edge'; edgeId: string }
   | { type: 'insert-node'; edgeId: string }
   | { type: 'add-node'; position: GraphPosition }
+  | { type: 'connect-node'; nodeId: string }
+
+type UndoAction = { snapshot: { nodes: { id: string; label: string; position?: { x: number; y: number } }[]; edges: { id: string; sourceNodeId: string; targetNodeId: string }[] }; message: string }
 
 function requireElement<T extends Element>(root: ParentNode, selector: string): T {
   const element = root.querySelector<T>(selector)
@@ -31,6 +35,7 @@ export class GraphEditor {
   private readonly addNodeButton: HTMLButtonElement
   private readonly showGraphButton: HTMLButtonElement
   private readonly toggleShortcutsButton: HTMLButtonElement
+  private readonly closeShortcutsButton: HTMLButtonElement | null
   private readonly layoutDirectionSelect: HTMLSelectElement
   private readonly layoutAlgorithmSelect: HTMLSelectElement
   private readonly connectModeButton: HTMLButtonElement
@@ -41,6 +46,7 @@ export class GraphEditor {
   private readonly zoomOutButton: HTMLButtonElement
   private readonly fitGraphButton: HTMLButtonElement
   private readonly actionStatus: HTMLSpanElement
+  private readonly selectionStatus: HTMLSpanElement | null
   private readonly graphDump: HTMLPreElement
   private readonly graphModal: Modal
   private readonly contextMenu: GraphContextMenu<GraphEditorAction>
@@ -51,6 +57,7 @@ export class GraphEditor {
   private listenerController?: AbortController
   private disposed = false
   private statusTimer?: number
+  private lastUndo?: UndoAction
   private readonly longPress = new LongPressDetector({
     onLongPress: (path, x, y) => this.showContextMenuAt(path, x, y),
     onTap: (event) => this.handleCanvasClick(event),
@@ -65,6 +72,7 @@ export class GraphEditor {
     this.addNodeButton = requireElement(root, '#add-node')
     this.showGraphButton = requireElement(root, '#show-graph')
     this.toggleShortcutsButton = requireElement(root, '#toggle-shortcuts')
+    this.closeShortcutsButton = root.querySelector('#close-shortcuts')
     this.layoutDirectionSelect = requireElement(root, '#layout-direction')
     this.layoutAlgorithmSelect = requireElement(root, '#layout-algorithm')
     this.connectModeButton = requireElement(root, '#connect-mode')
@@ -75,8 +83,18 @@ export class GraphEditor {
     this.zoomOutButton = requireElement(root, '#zoom-out')
     this.fitGraphButton = requireElement(root, '#fit-graph')
     this.actionStatus = requireElement(root, '#graph-action-status')
+    this.selectionStatus = root.querySelector('#graph-selection-status')
     this.graphDump = requireElement(root, '#graph-dump')
     this.graphModal = Modal.getOrCreateInstance(requireElement(root, '#graph-modal'))
+    const copyButton = root.querySelector<HTMLButtonElement>('#copy-graph-json')
+    copyButton?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(this.graphDump.textContent ?? '')
+        this.setStatus('Graph JSON copied.', { transient: true })
+      } catch {
+        this.setStatus('Could not copy graph JSON.', { transient: true })
+      }
+    })
     this.canvas = new GraphCanvas(
       this.container,
       graph,
@@ -95,6 +113,9 @@ export class GraphEditor {
       this.deleteSelectedButton,
       this.insertSelectedButton,
       this.actionStatus,
+      (message) => this.setSelectionStatus(message),
+      (action) => { this.lastUndo = action },
+      (message, options) => this.setStatus(message, options),
     )
     this.contextMenu = new GraphContextMenu<GraphEditorAction>((action) => this.handleContextAction(action))
   }
@@ -174,14 +195,15 @@ export class GraphEditor {
 
     this.showGraphButton.addEventListener('click', () => this.showGraph(), { signal: listeners.signal })
     this.toggleShortcutsButton.addEventListener('click', () => this.toggleShortcuts(), { signal: listeners.signal })
+    this.closeShortcutsButton?.addEventListener('click', () => this.setShortcutsVisible(false), { signal: listeners.signal })
     this.layoutDirectionSelect.addEventListener('change', () => {
       const value = this.layoutDirectionSelect.value as 'DOWN' | 'RIGHT' | 'UP' | 'LEFT'
       this.canvas.setLayoutDirection(value)
-      this.setStatus(`Layout: ${value.toLowerCase()}`)
+      this.setStatus(`Layout: ${value.toLowerCase()}.`, { transient: true })
     }, { signal: listeners.signal })
     this.layoutAlgorithmSelect.addEventListener('change', () => {
       this.canvas.setLayoutAlgorithm(this.layoutAlgorithmSelect.value as any)
-      this.setStatus(`Algorithm: ${this.layoutAlgorithmSelect.value}`)
+      this.setStatus(`Algorithm: ${this.layoutAlgorithmSelect.value}.`, { transient: true })
     }, { signal: listeners.signal })
 
     document.addEventListener('keydown', (event) => this.handleGlobalKeydown(event), { signal: listeners.signal })
@@ -191,18 +213,30 @@ export class GraphEditor {
     const panel = document.getElementById('graph-shortcuts')
     if (panel) {
       const stored = localStorage.getItem('graph-shortcuts-visible')
-      panel.hidden = stored === null ? false : stored !== 'true'
+      const isSmall = window.matchMedia('(max-width: 767px)').matches
+      const visible = stored === null ? !isSmall : stored === 'true'
+      this.setShortcutsVisible(visible)
     }
+    this.syncAddNodeButton()
   }
 
   private addNode(): void {
     if (this.selection.selectionType === 'edge') {
       this.selection.insertSelectedEdge()
+      this.setStatus('Node inserted on edge.', { transient: true })
       this.focusAddNode()
       return
     }
-    this.pendingAddNode = true
-    this.setStatus('Click an empty area to place the node.')
+    this.pendingAddNode = !this.pendingAddNode
+    this.syncAddNodeButton()
+    this.setStatus(this.pendingAddNode ? 'Click an empty area to place the node. Press Esc to cancel.' : 'Node placement canceled.')
+    if (!this.pendingAddNode) {
+      window.setTimeout(() => {
+        if (!this.pendingAddNode && this.actionStatus.textContent === 'Node placement canceled.') {
+          this.actionStatus.textContent = ''
+        }
+      }, actionStatusDurationMs)
+    }
   }
 
   private showGraph(): void {
@@ -211,7 +245,7 @@ export class GraphEditor {
   }
 
   private handleGlobalKeydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) {
+    if (event.defaultPrevented || event.altKey) {
       return
     }
 
@@ -226,6 +260,16 @@ export class GraphEditor {
     // their own keyboard handling (Escape, arrows, etc.).
     if (document.querySelector('#graph-modal.show')
       || document.querySelector('.dropdown-menu[role="menu"]:not([hidden])')) {
+      return
+    }
+
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && (event.key === 'z' || event.key === 'Z')) {
+      event.preventDefault()
+      this.undoLast()
+      return
+    }
+
+    if (event.ctrlKey || event.metaKey) {
       return
     }
 
@@ -249,12 +293,17 @@ export class GraphEditor {
       case 'c':
       case 'C':
         event.preventDefault()
+        if (this.selection.selectionType !== 'node') {
+          this.setStatus('Select a node first, then press C to connect.', { transient: true })
+          break
+        }
         this.selection.toggleConnectMode()
         break
       case 'f':
       case 'F':
         event.preventDefault()
         this.canvas.fitToScreen()
+        this.setStatus('Fit graph to view.', { transient: true })
         break
       case '+':
       case '=':
@@ -271,8 +320,14 @@ export class GraphEditor {
         this.showGraph()
         break
       case 'Escape':
-        this.pendingAddNode = false
+        if (this.pendingAddNode) {
+          this.pendingAddNode = false
+          this.syncAddNodeButton()
+          this.setStatus('Node placement canceled.', { transient: true })
+          break
+        }
         this.selection.clear()
+        this.setStatus('Selection cleared.', { transient: true })
         break
       case '?':
         event.preventDefault()
@@ -286,9 +341,22 @@ export class GraphEditor {
   private toggleShortcuts(): void {
     const panel = document.getElementById('graph-shortcuts')
     if (panel) {
-      panel.hidden = !panel.hidden
-      localStorage.setItem('graph-shortcuts-visible', String(!panel.hidden))
+      this.setShortcutsVisible(panel.hidden)
     }
+  }
+
+  private setShortcutsVisible(visible: boolean): void {
+    const panel = document.getElementById('graph-shortcuts')
+    if (!panel) return
+    panel.hidden = !visible
+    this.toggleShortcutsButton.setAttribute('aria-expanded', String(visible))
+    localStorage.setItem('graph-shortcuts-visible', String(visible))
+  }
+
+  private syncAddNodeButton(): void {
+    this.addNodeButton.classList.toggle('active', this.pendingAddNode)
+    this.addNodeButton.setAttribute('aria-pressed', String(this.pendingAddNode))
+    this.addNodeButton.title = this.pendingAddNode ? 'Cancel add node (Esc)' : 'Add node (N)'
   }
 
   dispose(): void {
@@ -337,20 +405,26 @@ export class GraphEditor {
     }
   }
 
-  private setStatus(message: string): void {
+  private setStatus(message: string, options: { transient?: boolean } = {}): void {
     this.actionStatus.textContent = message
     window.clearTimeout(this.statusTimer)
     this.statusTimer = undefined
-    // Zoom feedback is transient: clear it after a short delay so it does not
-    // linger and mask the latest action status. Only clear if the zoom message
-    // is still the current status (a newer action may have replaced it).
-    if (message.startsWith('Zoom ')) {
+    const transient = options.transient || message.startsWith('Zoom ')
+    // Transient feedback clears after a short delay so it does not linger and
+    // mask the latest action status. Only clear if the message is still current.
+    if (transient && message) {
       this.statusTimer = window.setTimeout(() => {
         this.statusTimer = undefined
         if (this.actionStatus.textContent === message) {
           this.actionStatus.textContent = ''
         }
-      }, zoomStatusDurationMs)
+      }, message.startsWith('Zoom ') ? zoomStatusDurationMs : actionStatusDurationMs)
+    }
+  }
+
+  private setSelectionStatus(message: string): void {
+    if (this.selectionStatus) {
+      this.selectionStatus.textContent = message
     }
   }
 
@@ -359,7 +433,8 @@ export class GraphEditor {
     const bounds = node.getBoundingClientRect()
     this.contextMenu.show([
       { label: 'Edit label', action: { type: 'edit-node', nodeId: node.id } },
-      { label: 'Delete node', action: { type: 'delete-node', nodeId: node.id } },
+      { label: 'Connect from here', action: { type: 'connect-node', nodeId: node.id } },
+      { label: 'Delete node', action: { type: 'delete-node', nodeId: node.id }, destructive: true },
     ], x || bounds.left, y || bounds.bottom, node)
   }
 
@@ -373,7 +448,7 @@ export class GraphEditor {
     const bounds = edge.getBoundingClientRect()
     this.contextMenu.show([
       { label: 'Insert node', action: { type: 'insert-node', edgeId } },
-      { label: 'Delete edge', action: { type: 'delete-edge', edgeId } },
+      { label: 'Delete edge', action: { type: 'delete-edge', edgeId }, destructive: true },
     ], x || bounds.left, y || bounds.bottom, edge)
   }
 
@@ -381,6 +456,10 @@ export class GraphEditor {
     switch (action.type) {
       case 'edit-node':
         this.canvas.getNodeElement(action.nodeId)?.editLabel()
+        break
+      case 'connect-node':
+        this.selection.selectNode(action.nodeId)
+        this.selection.startConnectMode(action.nodeId)
         break
       case 'delete-node':
         this.selection.deleteNode(action.nodeId)
@@ -391,23 +470,21 @@ export class GraphEditor {
         this.focusAddNode()
         break
       case 'insert-node': {
-        const edge = this.graph.edges.find((e) => e.id === action.edgeId)
-        if (!edge) {
-          break
-        }
-        const node = this.graph.addNode()
-        this.graph.removeEdge(action.edgeId)
-        this.graph.addEdge(edge.sourceNodeId, node.id)
-        this.graph.addEdge(node.id, edge.targetNodeId)
-        this.canvas.render().catch(console.error)
+        this.selection.insertEdgeById(action.edgeId)
+        this.setStatus('Node inserted on edge.', { transient: true })
         this.focusAddNode()
         break
       }
-      case 'add-node':
-        this.graph.addNode(action.position)
+      case 'add-node': {
+        const node = this.graph.addNode(action.position)
         this.focusAddNode()
         this.canvas.render().catch(console.error)
+        this.selection.selectNode(node.id)
+        this.setStatus('Node added.', { transient: true })
+        // Prompt for a label immediately to avoid generic "New node" clutter.
+        requestAnimationFrame(() => this.canvas.getNodeElement(node.id)?.editLabel())
         break
+      }
     }
   }
 
@@ -423,15 +500,22 @@ export class GraphEditor {
             x: Math.max(0, point.x - graphNodeWidth / 2),
             y: Math.max(0, point.y - graphNodeHeight / 2),
           }
-          this.graph.addNode(position)
+          const added = this.graph.addNode(position)
           this.canvas.render().catch(console.error)
           this.pendingAddNode = false
+          this.syncAddNodeButton()
+          this.selection.selectNode(added.id)
+          this.setStatus('Node added.', { transient: true })
           this.focusAddNode()
+          requestAnimationFrame(() => this.canvas.getNodeElement(added.id)?.editLabel())
           return
         }
       }
+      // Clicked something else while placing: cancel placement without clearing the
+      // clicked target's normal behavior.
       this.pendingAddNode = false
-      this.setStatus('')
+      this.syncAddNodeButton()
+      this.setStatus('Node placement canceled.', { transient: true })
     }
     const path = event.composedPath()
     const node = nodeFromPath(path) ?? nodeAtPoint(this.container, event.clientX, event.clientY)
@@ -441,5 +525,19 @@ export class GraphEditor {
 
   private focusAddNode(): void {
     this.addNodeButton.focus()
+  }
+
+  undoLast(): void {
+    const action = this.lastUndo
+    if (!action) {
+      this.setStatus('Nothing to undo.', { transient: true })
+      return
+    }
+    this.graph.nodes.splice(0, this.graph.nodes.length, ...action.snapshot.nodes.map((n) => ({ ...n, position: n.position ? { ...n.position } : undefined })))
+    this.graph.edges.splice(0, this.graph.edges.length, ...action.snapshot.edges.map((e) => ({ ...e })))
+    this.lastUndo = undefined
+    this.selection.clear()
+    this.canvas.render().catch(console.error)
+    this.setStatus(action.message, { transient: true })
   }
 }
