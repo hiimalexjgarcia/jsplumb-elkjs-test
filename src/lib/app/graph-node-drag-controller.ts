@@ -1,13 +1,8 @@
-import type { Graph, GraphPosition } from '../graph/graph'
+import type { Graph, GraphPosition, Point } from '../graph/graph'
 import { endpointFromPath, isEditablePath, nodeFromPath, type GraphNodeElement } from './graph-dom'
 
 /** Pointer travel (in CSS pixels) before a press turns into a drag. */
 const dragStartThresholdPx = 3
-
-export interface DragPoint {
-  x: number
-  y: number
-}
 
 /**
  * Canvas-space position of a node dragged from `startClient` to
@@ -17,11 +12,11 @@ export interface DragPoint {
  * by the zoom to become a canvas-space delta.
  */
 export function computeDragPosition(
-  start: DragPoint,
-  startClient: DragPoint,
-  currentClient: DragPoint,
+  start: Point,
+  startClient: Point,
+  currentClient: Point,
   zoom: number,
-): DragPoint {
+): Point {
   const scale = zoom || 1
   return {
     x: start.x + (currentClient.x - startClient.x) / scale,
@@ -31,8 +26,8 @@ export function computeDragPosition(
 
 /** True once the pointer has travelled far enough to count as a drag. */
 export function hasDragged(
-  startClient: DragPoint,
-  currentClient: DragPoint,
+  startClient: Point,
+  currentClient: Point,
   threshold = dragStartThresholdPx,
 ): boolean {
   return Math.hypot(
@@ -44,8 +39,8 @@ export function hasDragged(
 interface NodeDrag {
   node: GraphNodeElement
   pointerId: number
-  startClient: DragPoint
-  startPosition: DragPoint
+  startClient: Point
+  startPosition: Point
   moved: boolean
 }
 

@@ -1,7 +1,11 @@
-export interface GraphPosition {
+/** A point in canvas space. */
+export interface Point {
   x: number
   y: number
 }
+
+/** Alias kept for readability at call sites that deal with graph positions. */
+export type GraphPosition = Point
 
 export interface GraphNode {
   id: string
@@ -70,26 +74,15 @@ export class Graph {
   }
 
   wouldCreateCycle(sourceNodeId: string, targetNodeId: string): boolean {
-    return this.hasPath(targetNodeId, sourceNodeId)
-  }
-
-  private hasPath(startNodeId: string, goalNodeId: string): boolean {
-    return this.isReachable(startNodeId, goalNodeId, (id) =>
-      this.edges
-        .filter((edge) => edge.sourceNodeId === id)
-        .map((edge) => edge.targetNodeId))
+    return this.isReachable(targetNodeId, sourceNodeId)
   }
 
   /**
-   * Depth-first search from `startNodeId` to `goalNodeId`, expanding each node
-   * with `nextNodeIds`. Returns true when the goal is reachable (including when
-   * start and goal are the same node).
+   * Depth-first search from `startNodeId` to `goalNodeId`, optionally ignoring
+   * one edge. Returns true when the goal is reachable (including when start and
+   * goal are the same node).
    */
-  private isReachable(
-    startNodeId: string,
-    goalNodeId: string,
-    nextNodeIds: (nodeId: string) => string[],
-  ): boolean {
+  private isReachable(startNodeId: string, goalNodeId: string, skipEdge?: GraphEdge): boolean {
     if (startNodeId === goalNodeId) {
       return true
     }
@@ -105,8 +98,10 @@ export class Graph {
         continue
       }
       visited.add(current)
-      for (const nextId of nextNodeIds(current)) {
-        stack.push(nextId)
+      for (const edge of this.edges) {
+        if (edge !== skipEdge && edge.sourceNodeId === current) {
+          stack.push(edge.targetNodeId)
+        }
       }
     }
     return false
@@ -126,33 +121,11 @@ export class Graph {
    * C→A edge is redundant because C→B→A already connects them.
    */
   findRedundantEdgeIds(): Set<string> {
-    const outgoing = new Map<string, GraphEdge[]>()
-    for (const node of this.nodes) {
-      outgoing.set(node.id, [])
-    }
-    for (const edge of this.edges) {
-      outgoing.get(edge.sourceNodeId)?.push(edge)
-    }
-
-    const redundant = new Set<string>()
-    for (const edge of this.edges) {
-      if (this.isReachableWithoutEdge(edge.sourceNodeId, edge.targetNodeId, edge, outgoing)) {
-        redundant.add(edge.id)
-      }
-    }
-    return redundant
-  }
-
-  private isReachableWithoutEdge(
-    startNodeId: string,
-    goalNodeId: string,
-    skipEdge: GraphEdge,
-    outgoing: Map<string, GraphEdge[]>,
-  ): boolean {
-    return this.isReachable(startNodeId, goalNodeId, (id) =>
-      (outgoing.get(id) ?? [])
-        .filter((edge) => edge !== skipEdge)
-        .map((edge) => edge.targetNodeId))
+    return new Set(
+      this.edges
+        .filter((edge) => this.isReachable(edge.sourceNodeId, edge.targetNodeId, edge))
+        .map((edge) => edge.id),
+    )
   }
 
   removeNode(id: string): void {

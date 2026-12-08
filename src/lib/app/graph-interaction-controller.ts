@@ -1,5 +1,5 @@
 import type { Graph } from '../graph/graph'
-import { isEditablePath, nodeFromPath } from './graph-dom'
+import { isEditablePath, nodeFromPathOrPoint } from './graph-dom'
 
 /**
  * Node-level interaction wiring: focus management and label edits.
@@ -21,7 +21,6 @@ export class GraphInteractionController {
   constructor(
     private readonly container: HTMLDivElement,
     private readonly graph: Graph,
-    private readonly nodeElements: Map<string, HTMLElementTagNameMap['graph-node']>,
   ) {}
 
   mount(): void {
@@ -42,10 +41,6 @@ export class GraphInteractionController {
     })
   }
 
-  withEventsSuppressed<T>(action: () => T): T {
-    return action()
-  }
-
   dispose(): void {
     if (this.disposed) {
       return
@@ -61,13 +56,7 @@ export class GraphInteractionController {
       return
     }
 
-    const node = nodeFromPath(path) ?? Array.from(this.nodeElements.values()).find((candidate) => {
-      const bounds = candidate.getBoundingClientRect()
-      return event.clientX >= bounds.left
-        && event.clientX <= bounds.right
-        && event.clientY >= bounds.top
-        && event.clientY <= bounds.bottom
-    })
+    const node = nodeFromPathOrPoint(path, this.container, event.clientX, event.clientY)
     if (node) {
       requestAnimationFrame(() => {
         if (node.isConnected && !(node.shadowRoot?.activeElement instanceof HTMLInputElement)) {

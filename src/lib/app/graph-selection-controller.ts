@@ -1,6 +1,7 @@
 import type { Graph } from '../graph/graph'
-import { graphNodeHeight, graphNodeWidth } from '../graph/node-geometry'
+import { nodePositionFromCenter } from '../graph/node-geometry'
 import type { GraphCanvas } from './graph-canvas'
+import { connectNodes } from './graph-connection-controller'
 import { isEditablePath } from './graph-dom'
 
 export type GraphSelection =
@@ -14,28 +15,48 @@ export type GraphSnapshot = {
 
 export type UndoAction = { snapshot: GraphSnapshot; message: string }
 
+export interface GraphSelectionButtons {
+  connect: HTMLButtonElement
+  edit: HTMLButtonElement
+  delete: HTMLButtonElement
+  insert: HTMLButtonElement
+}
+
+export interface GraphSelectionControllerOptions {
+  container: HTMLDivElement
+  graph: Graph
+  canvas: GraphCanvas
+  buttons: GraphSelectionButtons
+  onSelectionStatus?: (message: string) => void
+  onUndoAction?: (action: UndoAction) => void
+  onStatus?: (message: string, options?: { transient?: boolean }) => void
+}
+
 export class GraphSelectionController {
   private selection?: GraphSelection
   private connectMode = false
   private connectSourceId?: string
+  private readonly container: HTMLDivElement
+  private readonly graph: Graph
+  private readonly canvas: GraphCanvas
+  private readonly buttons: GraphSelectionButtons
+  private readonly onSelectionStatus: (message: string) => void
+  private readonly onUndoAction: (action: UndoAction) => void
+  private readonly onStatus: (message: string, options?: { transient?: boolean }) => void
 
   get selectionType(): GraphSelection['type'] | undefined {
     return this.selection?.type
   }
 
-  constructor(
-    private readonly container: HTMLDivElement,
-    private readonly graph: Graph,
-    private readonly canvas: GraphCanvas,
-    private readonly connectModeButton: HTMLButtonElement,
-    private readonly editSelectedButton: HTMLButtonElement,
-    private readonly deleteSelectedButton: HTMLButtonElement,
-    private readonly insertSelectedButton: HTMLButtonElement,
-    private readonly actionStatus: HTMLSpanElement,
-    private readonly onSelectionStatus: (message: string) => void = () => {},
-    private readonly onUndoAction: (action: UndoAction) => void = () => {},
-    private readonly onStatus: (message: string, options?: { transient?: boolean }) => void = (m) => { this.actionStatus.textContent = m },
-  ) {}
+  constructor(options: GraphSelectionControllerOptions) {
+    this.container = options.container
+    this.graph = options.graph
+    this.canvas = options.canvas
+    this.buttons = options.buttons
+    this.onSelectionStatus = options.onSelectionStatus ?? (() => {})
+    this.onUndoAction = options.onUndoAction ?? (() => {})
+    this.onStatus = options.onStatus ?? (() => {})
+  }
 
   selectNode(nodeId: string): void {
     this.setSelection({ type: 'node', id: nodeId })
@@ -49,7 +70,7 @@ export class GraphSelectionController {
       this.exitConnectMode()
     }
     this.setSelection(undefined)
-    this.actionStatus.textContent = ''
+    this.onStatus('')
   }
 
   selectEdge(edgeId: string): void {
@@ -59,11 +80,11 @@ export class GraphSelectionController {
   toggleConnectMode(): void {
     if (this.connectMode) {
       this.exitConnectMode()
-      this.actionStatus.textContent = 'Connect mode canceled.'
+      this.onStatus('Connect mode canceled.')
       return
     }
     if (this.selection?.type !== 'node') {
-      this.actionStatus.textContent = 'Select a node first to start connecting.'
+      this.onStatus('Select a node first to start connecting.')
       return
     }
     this.connectMode = true
@@ -81,13 +102,13 @@ export class GraphSelectionController {
     if (this.selection?.type === 'node') {
       this.canvas.getNodeElement(this.selection.id)?.editLabel()
     } else {
-      this.actionStatus.textContent = 'Select a node to edit its label.'
+      this.onStatus('Select a node to edit its label.')
     }
   }
 
   deleteSelection(): void {
     if (!this.selection) {
-      this.actionStatus.textContent = 'Nothing selected to delete.'
+      this.onStatus('Nothing selected to delete.')
       return
     }
 
@@ -160,7 +181,7 @@ export class GraphSelectionController {
     }
 
     if (edge) {
-      this.actionStatus.textContent = 'Tap a node or an empty area to connect.'
+      this.onStatus('Tap a node or an empty area to connect.')
       return
     }
 
@@ -175,17 +196,14 @@ export class GraphSelectionController {
 
     const sourceId = this.connectSourceId
     this.connectSourceId = undefined
-    this.actionStatus.textContent = 'Creating connected node...'
-    this.canvas.addConnectedNode(sourceId, {
-      x: Math.max(0, point.x - graphNodeWidth / 2),
-      y: Math.max(0, point.y - graphNodeHeight / 2),
-    }).then((node) => {
+    this.onStatus('Creating connected node...')
+    this.canvas.addConnectedNode(sourceId, nodePositionFromCenter(point)).then((node) => {
       this.exitConnectMode()
       this.selectNode(node.id)
-      this.actionStatus.textContent = 'Connected.'
+      this.onStatus('Connected.')
     }).catch((error: unknown) => {
       console.error(error)
-      this.actionStatus.textContent = 'Could not create the connected node.'
+      this.onStatus('Could not create the connected node.')
     })
   }
 
@@ -193,30 +211,20 @@ export class GraphSelectionController {
     if (!this.connectSourceId) {
       this.connectSourceId = node.id
       this.selectNode(node.id)
-      this.actionStatus.textContent = 'Source selected. Tap a target node or empty area.'
+      this.onStatus('Source selected. Tap a target node or empty area.')
       return
     }
 
-    if (this.connectSourceId === node.id) {
-      this.actionStatus.textContent = 'Choose a different target node.'
+    const result = connectNodes(this.graph, this.connectSourceId, node.id)
+    if (!result.ok) {
+      this.onStatus(result.message)
       return
     }
 
-    if (this.graph.wouldCreateCycle(this.connectSourceId, node.id)) {
-      this.actionStatus.textContent = 'That connection would create a cycle.'
-      return
-    }
-
-    if (this.graph.wouldCreateDuplicate(this.connectSourceId, node.id)) {
-      this.actionStatus.textContent = 'Those nodes are already connected.'
-      return
-    }
-
-    this.graph.addEdge(this.connectSourceId, node.id)
     this.connectSourceId = undefined
     this.exitConnectMode()
     this.selectNode(node.id)
-    this.actionStatus.textContent = 'Connected.'
+    this.onStatus('Connected.')
     this.render()
   }
 
@@ -239,11 +247,11 @@ export class GraphSelectionController {
         selection?.type === 'edge' && selection.id === edge.dataset.edgeId,
       ))
     const hasNodeSelection = selection?.type === 'node'
-    this.connectModeButton.disabled = false
-    this.connectModeButton.title = hasNodeSelection ? 'Connect (C)' : 'Select a node, then connect (C)'
-    this.editSelectedButton.disabled = !hasNodeSelection
-    this.deleteSelectedButton.disabled = selection === undefined
-    this.insertSelectedButton.disabled = selection?.type !== 'edge'
+    this.buttons.connect.disabled = false
+    this.buttons.connect.title = hasNodeSelection ? 'Connect (C)' : 'Select a node, then connect (C)'
+    this.buttons.edit.disabled = !hasNodeSelection
+    this.buttons.delete.disabled = selection === undefined
+    this.buttons.insert.disabled = selection?.type !== 'edge'
     if (selection?.type === 'node') {
       const node = this.graph.nodes.find((n) => n.id === selection.id)
       this.onSelectionStatus(node ? `Selected: ${node.label}` : 'Node selected')
@@ -256,7 +264,7 @@ export class GraphSelectionController {
 
   insertSelectedEdge(): void {
     if (this.selection?.type !== 'edge') {
-      this.actionStatus.textContent = 'Select an edge to insert a node.'
+      this.onStatus('Select an edge to insert a node.')
       return
     }
     this.insertEdgeById(this.selection.id)
@@ -272,24 +280,24 @@ export class GraphSelectionController {
     this.graph.addEdge(edge.sourceNodeId, node.id)
     this.graph.addEdge(node.id, edge.targetNodeId)
     this.setSelection(undefined)
-    this.actionStatus.textContent = 'Node inserted on edge.'
+    this.onStatus('Node inserted on edge.')
     this.render()
     this.selectNode(node.id)
     requestAnimationFrame(() => this.canvas.getNodeElement(node.id)?.editLabel())
   }
 
   private updateConnectModeStatus(): void {
-    this.connectModeButton.setAttribute('aria-pressed', String(this.connectMode))
-    this.connectModeButton.classList.toggle('btn-primary', this.connectMode)
-    this.connectModeButton.classList.toggle('btn-outline-primary', !this.connectMode)
+    this.buttons.connect.setAttribute('aria-pressed', String(this.connectMode))
+    this.buttons.connect.classList.toggle('btn-primary', this.connectMode)
+    this.buttons.connect.classList.toggle('btn-outline-primary', !this.connectMode)
     // Expose connect mode on the container so touch layouts can reveal the
     // (otherwise non-interactive) endpoints only while connecting.
     this.container.classList.toggle('graph-connect-mode', this.connectMode)
-    this.actionStatus.textContent = this.connectMode
+    this.onStatus(this.connectMode
       ? this.connectSourceId
         ? 'Tap a target node or empty area.'
         : 'Tap a source node to begin connecting.'
-      : ''
+      : '')
   }
 
   private clearConnectSource(nodeId: string): void {

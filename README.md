@@ -2,7 +2,7 @@
 
 ![Demo screenshot](docs/screenshot.png)
 
-Reusable TypeScript library for rendering and interacting with graph layouts (ELK-based layouts; edge connection management and rendering inspired by jsPlumb).
+A reusable TypeScript library for laying out directed graphs with [ELK](https://eclipse.dev/elk/) and rendering them as interactive SVG/DOM scenes. Edge creation and connection handling are inspired by [jsPlumb](https://jsplumbtoolkit.com/).
 
 ## Install
 
@@ -16,17 +16,26 @@ npm install elkgraph elkjs
 import { Graph, GraphEditor } from 'elkgraph'
 import 'elkgraph/styles.css'
 
-const graph = new Graph(nodes, edges)
-const root = document.querySelector('#graph-editor')!
+const graph = new Graph(
+  [
+    { id: 'a', label: 'A' },
+    { id: 'b', label: 'B' },
+  ],
+  [{ id: 'ab', sourceNodeId: 'a', targetNodeId: 'b' }],
+)
+
+const root = document.querySelector<HTMLElement>('#graph-editor')
+if (!root) {
+  throw new Error('Graph editor root not found')
+}
+
 const editor = new GraphEditor(root, graph)
 editor.mount()
 ```
 
-## Docs
+`GraphEditor` expects the markup shown in `src/index.html`. Importing the library also registers the `<graph-node>` custom element.
 
-See `docs/` for refactor plan, UX/UI audit findings, and accessibility improvements.
-
-## Build
+## Build and test
 
 ```bash
 npm run build
@@ -35,6 +44,6 @@ npm test
 
 ## Documentation
 
-- `docs/architecture.md` - library architecture
-- `docs/usage.md` - usage examples
-- `docs/demo.md` - running the demo
+- [`docs/architecture.md`](docs/architecture.md) – layers, data flow, redundant-edge handling and extension points
+- [`docs/usage.md`](docs/usage.md) – library and editor usage
+- [`docs/demo.md`](docs/demo.md) – running the demo
