@@ -42,30 +42,6 @@ graph.updateNodeLabel(node.id, 'Renamed')
 
 Positions are optional. Isolated nodes keep the position you give them; connected nodes are positioned by the layout engine.
 
-### Task completion
-
-A node with a `completed` value renders a completion checkbox. The demo uses
-this to build a task graph, where an edge `A → B` means B depends on A:
-
-```ts
-const graph = new Graph(
-  [
-    { id: 'plan', label: 'Plan project', completed: true },
-    { id: 'build', label: 'Build app', completed: false },
-  ],
-  [{ id: 'plan-build', sourceNodeId: 'plan', targetNodeId: 'build' }],
-  { defaultNodeCompleted: false, newNodeLabel: 'New task' },
-)
-
-graph.updateNodeCompleted('plan', true)
-graph.getPredecessorIds('build') // ['plan']
-graph.isNodeReady('build')       // true once every predecessor is complete
-```
-
-A task is ready when all of its direct predecessors are complete. When it is
-not ready, the renderer dims the node and disables its checkbox. Nodes without a
-`completed` value keep rendering as plain nodes without a checkbox.
-
 Invalid operations throw an error:
 
 ```ts
@@ -97,6 +73,30 @@ canvas.mount()
 ```
 
 The canvas needs the same viewport/surface wrapper structure as the demo. See [`src/index.html`](../src/index.html).
+
+## Reacting to renders
+
+The canvas dispatches a bubbling `graph-rendered` event on its container after each completed render, once the node elements exist:
+
+```ts
+container.addEventListener('graph-rendered', () => {
+  container.querySelectorAll('graph-node').forEach((node) => {
+    // Decorate or inspect the rendered node here.
+  })
+})
+```
+
+Interactive light-DOM children inside a node (inputs, buttons, links, selects and contenteditable elements) handle their own activation without starting the label editor. Add `data-graph-edit="ignore"` to another element to opt it out of label editing too.
+
+Node neighbour queries are available on the model:
+
+```ts
+graph.getNode('build')                 // node or undefined
+graph.getIncomingEdges('build')        // edges whose target is the node
+graph.getOutgoingEdges('build')        // edges whose source is the node
+graph.getPredecessorIds('build')       // ['plan']
+graph.getSuccessorIds('build')         // direct successors
+```
 
 ## Demo persistence
 

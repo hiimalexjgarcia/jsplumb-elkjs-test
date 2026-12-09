@@ -13,6 +13,11 @@ export interface GraphCanvasOptions {
   layoutAlgorithm?: LayoutAlgorithm
 }
 
+/** Detail for the `graph-rendered` event dispatched on the canvas container. */
+export interface GraphRenderedDetail {
+  graph: Graph
+}
+
 export class GraphCanvas {
   private readonly scene: GraphSceneRenderer
   private readonly interactions: GraphInteractionController
@@ -28,7 +33,7 @@ export class GraphCanvas {
   private layoutAlgorithm: LayoutAlgorithm
 
   constructor(
-    container: HTMLDivElement,
+    private readonly container: HTMLDivElement,
     private readonly graph: Graph,
     viewport: HTMLDivElement,
     surface: HTMLDivElement,
@@ -47,11 +52,7 @@ export class GraphCanvas {
         this.onStatus(`Zoom ${Math.round(zoom * 100)}%`)
       },
     )
-    this.interactions = new GraphInteractionController(container, graph, {
-      onGraphChange: () => {
-        this.render().catch(console.error)
-      },
-    })
+    this.interactions = new GraphInteractionController(container, graph)
     this.dragController = new GraphNodeDragController(
       container,
       graph,
@@ -184,6 +185,13 @@ export class GraphCanvas {
     })
 
     const initialRender = this.scene.sync(this.graph, layout, this.interactions)
+    // Node elements are created, removed and relabelled by the scene sync, so
+    // announce the completed render for integrations that decorate nodes.
+    this.container.dispatchEvent(new CustomEvent<GraphRenderedDetail>('graph-rendered', {
+      bubbles: true,
+      composed: true,
+      detail: { graph: this.graph },
+    }))
     const redundantIds = this.graph.findRedundantEdgeIds()
     const edgeSvg = this.scene.edgeSvg
 

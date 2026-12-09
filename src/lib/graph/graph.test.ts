@@ -19,6 +19,40 @@ describe('Graph.getConnectedNodeIds', () => {
   })
 })
 
+describe('Graph neighbour queries', () => {
+  const graph = new Graph(
+    [
+      { id: 'a', label: 'A' },
+      { id: 'b', label: 'B' },
+      { id: 'c', label: 'C' },
+    ],
+    [
+      { id: 'ab', sourceNodeId: 'a', targetNodeId: 'b' },
+      { id: 'ac', sourceNodeId: 'a', targetNodeId: 'c' },
+      { id: 'bc', sourceNodeId: 'b', targetNodeId: 'c' },
+    ],
+  )
+
+  it('finds a node by id', () => {
+    expect(graph.getNode('b')?.label).toBe('B')
+    expect(graph.getNode('missing')).toBeUndefined()
+  })
+
+  it('returns incoming and outgoing edges', () => {
+    expect(graph.getIncomingEdges('c').map((edge) => edge.id)).toEqual(['ac', 'bc'])
+    expect(graph.getOutgoingEdges('a').map((edge) => edge.id)).toEqual(['ab', 'ac'])
+    expect(graph.getIncomingEdges('a')).toEqual([])
+    expect(graph.getOutgoingEdges('c')).toEqual([])
+  })
+
+  it('returns predecessor and successor ids', () => {
+    expect(graph.getPredecessorIds('c')).toEqual(['a', 'b'])
+    expect(graph.getSuccessorIds('a')).toEqual(['b', 'c'])
+    expect(graph.getPredecessorIds('a')).toEqual([])
+    expect(graph.getSuccessorIds('c')).toEqual([])
+  })
+})
+
 describe('Graph cycle prevention', () => {
   const buildGraph = (): Graph => new Graph(
     [
@@ -113,82 +147,6 @@ describe('Graph redundant edge detection', () => {
     )
 
     expect(graph.findRedundantEdgeIds()).toEqual(new Set(['ad']))
-  })
-})
-
-describe('Graph task completion', () => {
-  const buildTaskGraph = (): Graph => new Graph(
-    [
-      { id: 'a', label: 'A', completed: false },
-      { id: 'b', label: 'B', completed: false },
-      { id: 'c', label: 'C', completed: false },
-      { id: 'd', label: 'D', completed: false },
-    ],
-    [
-      { id: 'ab', sourceNodeId: 'a', targetNodeId: 'b' },
-      { id: 'ac', sourceNodeId: 'a', targetNodeId: 'c' },
-      { id: 'bd', sourceNodeId: 'b', targetNodeId: 'd' },
-      { id: 'cd', sourceNodeId: 'c', targetNodeId: 'd' },
-    ],
-  )
-
-  it('lists unique direct predecessor ids', () => {
-    const graph = new Graph(
-      [
-        { id: 'a', label: 'A' },
-        { id: 'b', label: 'B' },
-        { id: 'c', label: 'C' },
-      ],
-      [
-        { id: 'ac', sourceNodeId: 'a', targetNodeId: 'c' },
-        { id: 'bc', sourceNodeId: 'b', targetNodeId: 'c' },
-        { id: 'ab', sourceNodeId: 'a', targetNodeId: 'b' },
-      ],
-    )
-
-    expect(graph.getPredecessorIds('c')).toEqual(['a', 'b'])
-    expect(graph.getPredecessorIds('a')).toEqual([])
-  })
-
-  it('marks a node ready only when every predecessor is complete', () => {
-    const graph = buildTaskGraph()
-
-    expect(graph.isNodeReady('a')).toBe(true)
-    expect(graph.isNodeReady('b')).toBe(false)
-
-    graph.updateNodeCompleted('a', true)
-    expect(graph.isNodeReady('b')).toBe(true)
-    expect(graph.isNodeReady('c')).toBe(true)
-    expect(graph.isNodeReady('d')).toBe(false)
-
-    graph.updateNodeCompleted('b', true)
-    graph.updateNodeCompleted('c', true)
-    expect(graph.isNodeReady('d')).toBe(true)
-
-    graph.updateNodeCompleted('c', false)
-    expect(graph.isNodeReady('d')).toBe(false)
-  })
-
-  it('rejects completion changes for unknown nodes', () => {
-    const graph = buildTaskGraph()
-
-    expect(() => graph.updateNodeCompleted('missing', true)).toThrow(/unknown node/)
-    expect(() => graph.getPredecessorIds('missing')).toThrow(/unknown node/)
-    expect(() => graph.isNodeReady('missing')).toThrow(/unknown node/)
-  })
-
-  it('uses the configured defaults for new nodes', () => {
-    const graph = new Graph([], [], {
-      defaultNodeCompleted: false,
-      newNodeLabel: 'New task',
-    })
-
-    const first = graph.addNode()
-    const second = graph.addNode()
-
-    expect(first.completed).toBe(false)
-    expect(first.label).toBe('New task')
-    expect(second.label).toBe('New task 2')
   })
 })
 

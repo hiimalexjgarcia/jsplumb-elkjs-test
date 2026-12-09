@@ -1,11 +1,6 @@
-import { Graph, type GraphOptions } from '../../lib/graph/graph'
+import { TaskGraph } from '../task-graph'
 
-export const taskGraphOptions: GraphOptions = {
-  defaultNodeCompleted: false,
-  newNodeLabel: 'New task',
-}
-
-export const sampleGraph = new Graph(
+export const sampleGraph = new TaskGraph(
   [
     { id: 'n1', label: 'Plan project', completed: true },
     { id: 'n2', label: 'Write spec', completed: false },
@@ -23,5 +18,4 @@ export const sampleGraph = new Graph(
     { id: 'e6', sourceNodeId: 'n4', targetNodeId: 'n6' },
     { id: 'e7', sourceNodeId: 'n5', targetNodeId: 'n6' },
   ],
-  taskGraphOptions,
 )

@@ -162,27 +162,6 @@ graph-node.graph-node-selected {
     outline-offset: 2px;
 }
 
-/* Task nodes whose direct predecessors are not complete yet cannot be acted
-   on. Dim the whole node and let the disabled checkbox communicate why. */
-graph-node {
-    transition: opacity 150ms ease;
-}
-
-graph-node.graph-node-blocked {
-    opacity: 0.55;
-}
-
-graph-node.graph-node-complete .graph-node-label {
-    text-decoration: line-through;
-    text-decoration-thickness: 1px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    graph-node {
-        transition: none;
-    }
-}
-
 @media (pointer: coarse) {
     /* Larger node visual area for touch selection and editing. */
     graph-node {

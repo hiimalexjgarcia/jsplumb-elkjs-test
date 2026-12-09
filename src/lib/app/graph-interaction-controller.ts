@@ -1,16 +1,11 @@
 import type { Graph } from '../graph/graph'
 import { isEditablePath, nodeFromPathOrPoint } from './graph-dom'
 
-export interface GraphInteractionCallbacks {
-  /** Called after a node interaction mutates the graph model. */
-  onGraphChange?: () => void
-}
-
 /**
- * Node-level interaction wiring: focus management, label edits and completion.
+ * Node-level interaction wiring: focus management and label edits.
  *
  * Connection endpoints are plain CSS dots (see `graph-connection-controller`).
- * This controller owns focus, label edits and task completion only.
+ * This controller owns focus and label edits only.
  */
 export class GraphInteractionController {
   private mounted = false
@@ -26,7 +21,6 @@ export class GraphInteractionController {
   constructor(
     private readonly container: HTMLDivElement,
     private readonly graph: Graph,
-    private readonly callbacks: GraphInteractionCallbacks = {},
   ) {}
 
   mount(): void {
@@ -44,10 +38,9 @@ export class GraphInteractionController {
   attachNode(node: HTMLElementTagNameMap['graph-node'], id: string): void {
     node.addEventListener('label-change', ({ detail }) => {
       this.graph.updateNodeLabel(id, detail.label)
-    })
-    node.addEventListener('completion-change', ({ detail }) => {
-      this.graph.updateNodeCompleted(id, detail.completed)
-      this.callbacks.onGraphChange?.()
+      // Label edits do not trigger a render, so keep the accessible name in
+      // sync with the same format the scene renderer uses.
+      node.setAttribute('aria-label', `Node: ${detail.label}`)
     })
   }
 

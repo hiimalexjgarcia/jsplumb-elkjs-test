@@ -1,0 +1,67 @@
+/* Demo-only task layer: checkboxes and dependency gating for <graph-node>.
+   These rules live outside the library and target the node's light DOM. */
+
+graph-node.task-mode {
+    transition: opacity 150ms ease;
+}
+
+graph-node.task-mode.task-blocked {
+    opacity: 0.55;
+}
+
+graph-node.task-mode .task-checkbox {
+    position: absolute;
+    top: 50%;
+    left: 8px;
+    z-index: 2;
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    transform: translateY(-50%);
+    accent-color: #0d6efd;
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+graph-node.task-mode .task-checkbox:disabled {
+    cursor: not-allowed;
+}
+
+graph-node.task-mode .task-checkbox:focus-visible {
+    outline: 2px solid #0d6efd;
+    outline-offset: 2px;
+}
+
+graph-node.task-mode .graph-node-label {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+    padding: 0 8px 0 32px;
+    font-size: 0.8rem;
+    line-height: 1.15;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+graph-node.task-mode.task-complete .graph-node-label {
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    graph-node.task-mode {
+        transition: none;
+    }
+}
+
+@media (prefers-color-scheme: dark) {
+    graph-node.task-mode .task-checkbox {
+        accent-color: #6ea8fe;
+    }
+
+    graph-node.task-mode .task-checkbox:focus-visible {
+        outline-color: #0dcaf0;
+    }
+}

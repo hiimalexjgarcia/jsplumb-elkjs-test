@@ -11,11 +11,6 @@ export interface GraphNode {
   id: string
   label: string
   position?: GraphPosition
-  /**
-   * Completion state for task-style graphs. Nodes without a `completed` value
-   * are rendered as plain nodes without a checkbox.
-   */
-  completed?: boolean
 }
 
 export interface GraphEdge {
@@ -24,27 +19,41 @@ export interface GraphEdge {
   targetNodeId: string
 }
 
-export interface GraphOptions {
-  /** Completion value assigned to nodes created with `addNode`. */
-  defaultNodeCompleted?: boolean
-  /** Label prefix for nodes created with `addNode`. Defaults to "New node". */
-  newNodeLabel?: string
-}
-
 /** In-memory graph model: nodes and directed edges. */
 export class Graph {
   constructor(
     readonly nodes: GraphNode[],
     readonly edges: GraphEdge[],
-    private readonly options: GraphOptions = {},
   ) {}
+
+  /** Find a node by id. */
+  getNode(id: string): GraphNode | undefined {
+    return this.nodes.find((node) => node.id === id)
+  }
+
+  /** Edges that point at the node (its direct predecessors). */
+  getIncomingEdges(id: string): GraphEdge[] {
+    return this.edges.filter((edge) => edge.targetNodeId === id)
+  }
+
+  /** Edges that leave the node (its direct successors). */
+  getOutgoingEdges(id: string): GraphEdge[] {
+    return this.edges.filter((edge) => edge.sourceNodeId === id)
+  }
+
+  /** Ids of the node's direct predecessors. */
+  getPredecessorIds(id: string): string[] {
+    return this.getIncomingEdges(id).map((edge) => edge.sourceNodeId)
+  }
+
+  /** Ids of the node's direct successors. */
+  getSuccessorIds(id: string): string[] {
+    return this.getOutgoingEdges(id).map((edge) => edge.targetNodeId)
+  }
 
   addNode(position?: GraphPosition): GraphNode {
     const label = this.nextNodeLabel()
     const node: GraphNode = { id: crypto.randomUUID(), label }
-    if (this.options.defaultNodeCompleted !== undefined) {
-      node.completed = this.options.defaultNodeCompleted
-    }
     if (position) {
       node.position = position
     }
@@ -53,7 +62,7 @@ export class Graph {
   }
 
   private nextNodeLabel(): string {
-    const base = this.options.newNodeLabel ?? 'New node'
+    const base = 'New node'
     const existing = new Set(this.nodes.map((n) => n.label))
     if (!existing.has(base)) return base
     for (let i = 2; i < 10000; i += 1) {
@@ -195,39 +204,6 @@ export class Graph {
     }
 
     node.label = label
-  }
-
-  updateNodeCompleted(id: string, completed: boolean): void {
-    const node = this.nodes.find(({ id: nodeId }) => nodeId === id)
-    if (!node) {
-      throw new Error(`Cannot update completion for unknown node "${id}"`)
-    }
-
-    node.completed = completed
-  }
-
-  /** Ids of the nodes with an edge into `id`, without duplicates. */
-  getPredecessorIds(id: string): string[] {
-    if (!this.nodes.some(({ id: nodeId }) => nodeId === id)) {
-      throw new Error(`Cannot read predecessors for unknown node "${id}"`)
-    }
-
-    return Array.from(new Set(
-      this.edges
-        .filter((edge) => edge.targetNodeId === id)
-        .map((edge) => edge.sourceNodeId),
-    ))
-  }
-
-  /**
-   * True when every direct predecessor of `id` is completed. Nodes without
-   * predecessors are ready immediately.
-   */
-  isNodeReady(id: string): boolean {
-    const completedIds = new Set(
-      this.nodes.filter((node) => node.completed === true).map((node) => node.id),
-    )
-    return this.getPredecessorIds(id).every((predecessorId) => completedIds.has(predecessorId))
   }
 
   updateNodePosition(id: string, position: GraphPosition): void {

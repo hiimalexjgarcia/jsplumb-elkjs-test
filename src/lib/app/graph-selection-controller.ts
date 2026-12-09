@@ -9,7 +9,7 @@ export type GraphSelection =
   | { type: 'edge'; id: string }
 
 export type GraphSnapshot = {
-  nodes: { id: string; label: string; position?: { x: number; y: number }; completed?: boolean }[]
+  nodes: { id: string; label: string; position?: { x: number; y: number } }[]
   edges: { id: string; sourceNodeId: string; targetNodeId: string }[]
 }
 
