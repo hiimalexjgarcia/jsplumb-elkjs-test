@@ -23,7 +23,7 @@ const editor = new GraphEditor(root, graph)
 editor.mount()
 ```
 
-`GraphEditor` reads the toolbar and canvas elements by id from `root`. Use the markup in [`src/index.html`](../src/index.html) as the reference layout. If present, the optional `#layout-direction-icon` and `#layout-algorithm-icon` elements get a `bi-*` class that matches the current layout selection.
+`GraphEditor` reads the toolbar and canvas elements by id from `root`. Use the markup in [`src/index.html`](../src/index.html) as the reference layout. If present, the optional `#layout-direction-icon` and `#layout-algorithm-icon` elements get a `bi-*` class that matches the current layout selection. The shortcuts panel opens by default on pointer devices, stays closed on narrow or touch-first devices, and can always be toggled from the toolbar.
 
 ## Graph model
 

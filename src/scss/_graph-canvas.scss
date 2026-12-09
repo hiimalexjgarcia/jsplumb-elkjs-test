@@ -258,18 +258,6 @@ graph-node,
     .graph-viewport {
         height: clamp(320px, calc(100dvh - 8rem), 760px);
     }
-
-    /* On small screens keep shortcuts from covering the canvas by default and
-       constrain to the available space when shown. */
-    .graph-shortcuts {
-        left: 0.75rem;
-        right: 0.75rem;
-        top: auto;
-        bottom: 0.75rem;
-        max-width: none;
-        max-height: 40dvh;
-        overflow: auto;
-    }
 }
 
 /* Status lives on its own row so feedback is always visible and never
@@ -350,6 +338,21 @@ graph-node,
 
 .graph-shortcuts__hint {
     line-height: 1.3;
+}
+
+/* Phones and touch-first devices (including tablets wider than the phone
+   breakpoint) dock the panel to the bottom and cap its height so it never
+   covers the whole canvas. These rules follow the base styles so they win. */
+@media (max-width: 767px), (hover: none), (pointer: coarse) {
+    .graph-shortcuts {
+        left: 0.75rem;
+        right: 0.75rem;
+        top: auto;
+        bottom: 0.75rem;
+        max-width: none;
+        max-height: 40dvh;
+        overflow: auto;
+    }
 }
 
 /* Skip link for keyboard navigation */

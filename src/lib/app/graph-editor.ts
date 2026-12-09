@@ -239,7 +239,10 @@ export class GraphEditor {
     if (panel) {
       const stored = localStorage.getItem('graph-shortcuts-visible')
       const isSmall = window.matchMedia('(max-width: 767px)').matches
-      const visible = stored === null ? !isSmall : stored === 'true'
+      // Touch-first devices should start with the panel closed even when wide
+      // (tablets) or when a desktop-sized window persisted it open.
+      const isTouchFirst = window.matchMedia('(hover: none), (pointer: coarse)').matches
+      const visible = stored === null ? !isSmall && !isTouchFirst : stored === 'true' && !isTouchFirst
       this.setShortcutsVisible(visible)
     }
     this.syncAddNodeButton()
