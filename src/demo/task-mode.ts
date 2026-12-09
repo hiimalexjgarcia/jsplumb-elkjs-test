@@ -81,6 +81,13 @@ export class TaskMode {
     } else {
       element.setAttribute('aria-description', blockedTitle)
     }
+
+    // Labels can be clipped by the node's fixed size, so expose the full text
+    // as a native tooltip on hover.
+    const labelElement = element.querySelector<HTMLElement>(':scope > .graph-node-label')
+    if (labelElement && labelElement.getAttribute('title') !== node.label) {
+      labelElement.setAttribute('title', node.label)
+    }
   }
 
   private ensureCheckbox(element: GraphNodeElement): HTMLInputElement {
