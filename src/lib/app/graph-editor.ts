@@ -12,6 +12,22 @@ import { edgeFromPath, isEditablePath, nodeFromPath, nodeFromPathOrPoint } from 
 const zoomStatusDurationMs = 1500
 const actionStatusDurationMs = 2200
 
+const layoutDirectionIcons: Record<LayoutDirection, string> = {
+  DOWN: 'bi-arrow-down',
+  RIGHT: 'bi-arrow-right',
+  UP: 'bi-arrow-up',
+  LEFT: 'bi-arrow-left',
+}
+
+const layoutAlgorithmIcons: Record<LayoutAlgorithm, string> = {
+  layered: 'bi-layers',
+  stress: 'bi-bounding-box-circles',
+  force: 'bi-magnet',
+  radial: 'bi-bullseye',
+  mrtree: 'bi-tree',
+  box: 'bi-grid-3x3-gap',
+}
+
 type GraphEditorAction =
   | { type: 'edit-node'; nodeId: string }
   | { type: 'delete-node'; nodeId: string }
@@ -37,6 +53,8 @@ export class GraphEditor {
   private readonly closeShortcutsButton: HTMLButtonElement | null
   private readonly layoutDirectionSelect: HTMLSelectElement
   private readonly layoutAlgorithmSelect: HTMLSelectElement
+  private readonly layoutDirectionIcon: HTMLElement | null
+  private readonly layoutAlgorithmIcon: HTMLElement | null
   private readonly connectModeButton: HTMLButtonElement
   private readonly editSelectedButton: HTMLButtonElement
   private readonly deleteSelectedButton: HTMLButtonElement
@@ -74,6 +92,8 @@ export class GraphEditor {
     this.closeShortcutsButton = root.querySelector('#close-shortcuts')
     this.layoutDirectionSelect = requireElement(root, '#layout-direction')
     this.layoutAlgorithmSelect = requireElement(root, '#layout-algorithm')
+    this.layoutDirectionIcon = root.querySelector('#layout-direction-icon')
+    this.layoutAlgorithmIcon = root.querySelector('#layout-algorithm-icon')
     this.connectModeButton = requireElement(root, '#connect-mode')
     this.editSelectedButton = requireElement(root, '#edit-selected')
     this.deleteSelectedButton = requireElement(root, '#delete-selected')
@@ -202,10 +222,12 @@ export class GraphEditor {
     this.layoutDirectionSelect.addEventListener('change', () => {
       const value = this.layoutDirectionSelect.value as LayoutDirection
       this.canvas.setLayoutDirection(value)
+      this.syncLayoutIcons()
       this.setStatus(`Layout: ${value.toLowerCase()}.`, { transient: true })
     }, { signal: listeners.signal })
     this.layoutAlgorithmSelect.addEventListener('change', () => {
       this.canvas.setLayoutAlgorithm(this.layoutAlgorithmSelect.value as LayoutAlgorithm)
+      this.syncLayoutIcons()
       this.setStatus(`Algorithm: ${this.layoutAlgorithmSelect.value}.`, { transient: true })
     }, { signal: listeners.signal })
 
@@ -221,6 +243,27 @@ export class GraphEditor {
       this.setShortcutsVisible(visible)
     }
     this.syncAddNodeButton()
+    this.syncLayoutIcons()
+  }
+
+  private syncLayoutIcons(): void {
+    const direction = this.layoutDirectionSelect.value as LayoutDirection
+    const algorithm = this.layoutAlgorithmSelect.value as LayoutAlgorithm
+    this.setIconClass(this.layoutDirectionIcon, layoutDirectionIcons[direction] ?? 'bi-arrows-move')
+    this.setIconClass(this.layoutAlgorithmIcon, layoutAlgorithmIcons[algorithm] ?? 'bi-diagram-3')
+  }
+
+  private setIconClass(icon: HTMLElement | null, iconClass: string): void {
+    if (!icon) {
+      return
+    }
+    // Keep any non-icon classes (spacing, sizing) on the element.
+    for (const className of [...icon.classList]) {
+      if (className.startsWith('bi-')) {
+        icon.classList.remove(className)
+      }
+    }
+    icon.classList.add(iconClass)
   }
 
   private toggleAddNodePlacement(): void {
