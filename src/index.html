@@ -75,6 +75,7 @@
       </div>
       <div class="graph-status-row">
         <span id="graph-action-status" class="small text-secondary" role="status" aria-live="polite"></span>
+        <button id="undo-last" type="button" class="btn btn-sm btn-outline-secondary graph-undo" aria-label="Undo last deletion" title="Undo last deletion (Ctrl+Z)" hidden>Undo</button>
         <span id="graph-selection-status" class="small text-secondary ms-2" aria-live="polite"></span>
       </div>
       <div id="graph-shortcuts" class="graph-shortcuts" role="dialog" aria-label="Keyboard shortcuts" hidden>
@@ -90,6 +91,7 @@
           <li><kbd>F</kbd> Fit graph</li>
           <li><kbd>+</kbd> / <kbd>-</kbd> Zoom in / out</li>
           <li><kbd>G</kbd> View task graph JSON</li>
+          <li><kbd>Ctrl/Cmd+Z</kbd> Undo last delete</li>
           <li><kbd>Esc</kbd> Clear selection / cancel</li>
           <li><kbd>?</kbd> Toggle this help</li>
         </ul>

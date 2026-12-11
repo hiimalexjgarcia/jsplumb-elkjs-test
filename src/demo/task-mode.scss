@@ -6,21 +6,36 @@ graph-node.task-mode {
 }
 
 graph-node.task-mode.task-blocked {
-    opacity: 0.55;
+    /* Dim just enough to read as blocked while keeping 12.8px label text above
+       4.5:1 contrast (0.55 dropped it to ~3.6:1). */
+    opacity: 0.7;
+}
+
+graph-node.task-mode .task-checkbox-hit {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    transform: translateY(-50%);
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+graph-node.task-mode .task-checkbox-hit--blocked {
+    cursor: not-allowed;
 }
 
 graph-node.task-mode .task-checkbox {
-    position: absolute;
-    top: 50%;
-    left: 8px;
-    z-index: 2;
-    width: 1rem;
-    height: 1rem;
+    width: 1.25rem;
+    height: 1.25rem;
     margin: 0;
-    transform: translateY(-50%);
     accent-color: #0d6efd;
     cursor: pointer;
-    pointer-events: auto;
 }
 
 graph-node.task-mode .task-checkbox:disabled {
@@ -38,7 +53,7 @@ graph-node.task-mode .graph-node-label {
     align-items: center;
     width: 100%;
     height: 100%;
-    padding: 0 8px 0 32px;
+    padding: 0 8px 0 44px;
     font-size: 0.8rem;
     line-height: 1.15;
     overflow: hidden;

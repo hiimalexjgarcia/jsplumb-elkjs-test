@@ -133,7 +133,7 @@ export class GraphSelectionController {
     this.graph.removeNode(nodeId)
     this.clearConnectSource(nodeId)
     this.setSelection(undefined)
-    this.onStatus(`Node "${node.label}" deleted. Press Ctrl+Z to undo.`)
+    this.onStatus(`Node "${node.label}" deleted.`)
     this.render()
   }
 
@@ -143,7 +143,7 @@ export class GraphSelectionController {
     this.onUndoAction({ snapshot: this.snapshotGraph(), message: 'Edge restored.' })
     this.graph.removeEdge(edgeId)
     this.setSelection(undefined)
-    this.onStatus('Edge deleted. Press Ctrl+Z to undo.')
+    this.onStatus('Edge deleted.')
     this.render()
   }
 

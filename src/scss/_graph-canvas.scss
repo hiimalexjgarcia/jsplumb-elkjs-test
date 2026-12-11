@@ -245,10 +245,31 @@ graph-node,
    does not wrap to two rows and steal vertical space from the graph. */
 @media (max-width: 767px) {
     .graph-toolbar {
-        flex-wrap: nowrap;
+        /* Bootstrap's .flex-wrap utility is !important, so this needs it too. */
+        flex-wrap: nowrap !important;
         overflow-x: auto;
         -webkit-overflow-scrolling: touch;
         scrollbar-width: none;
+    }
+
+    .graph-toolbar > * {
+        flex: 0 0 auto;
+    }
+
+    /* The fade hint must not dim the last control once the row is scrolled to
+       the end, so leave a matching tail of empty scroll space. */
+    .graph-toolbar {
+        padding-right: 24px;
+    }
+
+    /* Keep focus rings visible inside the scrolling row: an outside ring
+       would be clipped by the scroll container, and a single-colour inset
+       ring would vanish on the filled primary button. */
+    .graph-toolbar .btn:focus-visible {
+        outline: none;
+        box-shadow:
+            inset 0 0 0 2px #fff,
+            inset 0 0 0 4px #0d6efd;
     }
 
     .graph-toolbar::-webkit-scrollbar {
@@ -264,10 +285,17 @@ graph-node,
    reflows the toolbar. The row reserves a single line so the canvas does
    not shift when text appears or clears. */
 .graph-status-row {
+    position: relative;
     min-height: 1.5rem;
     padding: 0 1rem 0.5rem;
     display: flex;
     align-items: center;
+}
+
+/* Reserve room for the floating undo control so it never overlaps the
+   selection status. */
+.graph-status-row--has-undo {
+    padding-right: 5rem;
 }
 
 #graph-action-status {
@@ -285,6 +313,29 @@ graph-node,
     text-overflow: ellipsis;
     min-width: 0;
     flex: 0 1 auto;
+}
+
+.graph-undo {
+    flex: 0 0 auto;
+    margin-left: 0.5rem;
+}
+
+.graph-undo[hidden] {
+    display: none;
+}
+
+@media (pointer: coarse), (max-width: 767px) {
+    /* Float the undo action so showing it does not change the status row's
+       height and shift the graph. */
+    .graph-undo {
+        position: absolute;
+        right: 1rem;
+        top: 50%;
+        transform: translateY(-50%);
+        margin-left: 0;
+        min-width: 44px;
+        min-height: 44px;
+    }
 }
 
 /* Keyboard shortcuts help panel (toggled with ?) */

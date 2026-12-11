@@ -3,6 +3,7 @@ import type { GraphNodeElement } from '../lib/ui/graph-node-element'
 import { isNodeCompleted, isTaskReady, type TaskNode, type TaskGraph } from './task-graph'
 
 const checkboxClass = 'task-checkbox'
+const checkboxHitClass = 'task-checkbox-hit'
 const blockedTitle = 'Complete predecessor tasks to unlock this task.'
 
 /**
@@ -58,6 +59,7 @@ export class TaskMode {
 
     element.classList.toggle('task-blocked', !ready)
     element.classList.toggle('task-complete', completed)
+    checkbox.parentElement?.classList.toggle('task-checkbox-hit--blocked', !ready)
 
     checkbox.checked = completed
     checkbox.disabled = !ready
@@ -91,12 +93,19 @@ export class TaskMode {
   }
 
   private ensureCheckbox(element: GraphNodeElement): HTMLInputElement {
-    const existing = element.querySelector<HTMLInputElement>(`:scope > .${checkboxClass}`)
+    const existing = element.querySelector<HTMLInputElement>(
+      `:scope > .${checkboxHitClass} > .${checkboxClass}`,
+    )
     if (existing) {
       return existing
     }
 
     element.classList.add('task-mode')
+    // A label gives the visually small checkbox a comfortable 44px touch target.
+    const hitArea = document.createElement('label')
+    hitArea.className = checkboxHitClass
+    hitArea.dataset.graphEdit = 'ignore'
+
     const checkbox = document.createElement('input')
     checkbox.type = 'checkbox'
     checkbox.className = checkboxClass
@@ -111,7 +120,8 @@ export class TaskMode {
       this.onChange()
     })
 
-    element.appendChild(checkbox)
+    hitArea.appendChild(checkbox)
+    element.appendChild(hitArea)
     return checkbox
   }
 }

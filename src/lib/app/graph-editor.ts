@@ -64,6 +64,7 @@ export class GraphEditor {
   private readonly fitGraphButton: HTMLButtonElement
   private readonly actionStatus: HTMLSpanElement
   private readonly selectionStatus: HTMLSpanElement | null
+  private readonly undoButton: HTMLButtonElement | null
   private readonly graphDump: HTMLPreElement
   private readonly graphModal: Modal
   private readonly contextMenu: GraphContextMenu<GraphEditorAction>
@@ -103,6 +104,7 @@ export class GraphEditor {
     this.fitGraphButton = requireElement(root, '#fit-graph')
     this.actionStatus = requireElement(root, '#graph-action-status')
     this.selectionStatus = root.querySelector('#graph-selection-status')
+    this.undoButton = root.querySelector('#undo-last')
     this.graphDump = requireElement(root, '#graph-dump')
     this.graphModal = Modal.getOrCreateInstance(requireElement(root, '#graph-modal'))
     const copyButton = root.querySelector<HTMLButtonElement>('#copy-graph-json')
@@ -137,7 +139,10 @@ export class GraphEditor {
         insert: this.insertSelectedButton,
       },
       onSelectionStatus: (message) => this.setSelectionStatus(message),
-      onUndoAction: (action) => { this.lastUndo = action },
+      onUndoAction: (action) => {
+        this.lastUndo = action
+        this.syncUndoButton()
+      },
       onStatus: (message, options) => this.setStatus(message, options),
     })
     this.contextMenu = new GraphContextMenu<GraphEditorAction>((action) => this.handleContextAction(action))
@@ -215,6 +220,7 @@ export class GraphEditor {
     this.fitGraphButton.addEventListener('click', () => {
       this.canvas.fitToScreen()
     }, { signal: listeners.signal })
+    this.undoButton?.addEventListener('click', () => this.undoLast(), { signal: listeners.signal })
 
     this.showGraphButton.addEventListener('click', () => this.showGraph(), { signal: listeners.signal })
     this.toggleShortcutsButton.addEventListener('click', () => this.toggleShortcuts(), { signal: listeners.signal })
@@ -247,6 +253,15 @@ export class GraphEditor {
     }
     this.syncAddNodeButton()
     this.syncLayoutIcons()
+    this.syncUndoButton()
+  }
+
+  private syncUndoButton(): void {
+    if (this.undoButton) {
+      this.undoButton.hidden = !this.lastUndo
+      this.actionStatus.closest('.graph-status-row')
+        ?.classList.toggle('graph-status-row--has-undo', Boolean(this.lastUndo))
+    }
   }
 
   private syncLayoutIcons(): void {
@@ -574,6 +589,7 @@ export class GraphEditor {
     this.graph.nodes.splice(0, this.graph.nodes.length, ...action.snapshot.nodes.map((n) => ({ ...n, position: n.position ? { ...n.position } : undefined })))
     this.graph.edges.splice(0, this.graph.edges.length, ...action.snapshot.edges.map((e) => ({ ...e })))
     this.lastUndo = undefined
+    this.syncUndoButton()
     this.selection.clear()
     this.canvas.render().catch(console.error)
     this.setStatus(action.message, { transient: true })
