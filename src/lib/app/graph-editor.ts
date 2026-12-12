@@ -8,6 +8,12 @@ import { GraphCanvas } from './graph-canvas'
 import { GraphClipboard } from './graph-clipboard'
 import { GraphHistory, type GraphSnapshot } from './graph-history'
 import { GraphSelectionController } from './graph-selection-controller'
+import {
+  readStoredLayoutAlgorithm,
+  readStoredLayoutDirection,
+  writeStoredLayoutAlgorithm,
+  writeStoredLayoutDirection,
+} from './layout-preferences'
 import { LongPressDetector } from './long-press-detector'
 import { edgeFromPath, isEditablePath, isInteractivePath, nodeFromPath, nodeFromPathOrPoint } from './graph-dom'
 
@@ -54,6 +60,12 @@ function requireElement<T extends Element>(root: ParentNode, selector: string): 
     throw new Error(`Required graph editor element not found: ${selector}`)
   }
   return element
+}
+
+function restoreSelectValue(select: HTMLSelectElement, value: string | undefined): void {
+  if (value && Array.from(select.options).some((option) => option.value === value)) {
+    select.value = value
+  }
 }
 
 export class GraphEditor {
@@ -124,6 +136,8 @@ export class GraphEditor {
     this.closeShortcutsButton = root.querySelector('#close-shortcuts')
     this.layoutDirectionSelect = requireElement(root, '#layout-direction')
     this.layoutAlgorithmSelect = requireElement(root, '#layout-algorithm')
+    restoreSelectValue(this.layoutDirectionSelect, readStoredLayoutDirection())
+    restoreSelectValue(this.layoutAlgorithmSelect, readStoredLayoutAlgorithm())
     this.layoutDirectionIcon = root.querySelector('#layout-direction-icon')
     this.layoutAlgorithmIcon = root.querySelector('#layout-algorithm-icon')
     this.connectModeButton = requireElement(root, '#connect-mode')
@@ -325,14 +339,17 @@ export class GraphEditor {
     this.closeShortcutsButton?.addEventListener('click', () => this.setShortcutsVisible(false), { signal: listeners.signal })
     this.layoutDirectionSelect.addEventListener('change', () => {
       const value = this.layoutDirectionSelect.value as LayoutDirection
+      writeStoredLayoutDirection(value)
       this.canvas.setLayoutDirection(value)
       this.syncLayoutIcons()
       this.setStatus(`Layout: ${value.toLowerCase()}.`, { transient: true })
     }, { signal: listeners.signal })
     this.layoutAlgorithmSelect.addEventListener('change', () => {
-      this.canvas.setLayoutAlgorithm(this.layoutAlgorithmSelect.value as LayoutAlgorithm)
+      const value = this.layoutAlgorithmSelect.value as LayoutAlgorithm
+      writeStoredLayoutAlgorithm(value)
+      this.canvas.setLayoutAlgorithm(value)
       this.syncLayoutIcons()
-      this.setStatus(`Algorithm: ${this.layoutAlgorithmSelect.value}.`, { transient: true })
+      this.setStatus(`Algorithm: ${value}.`, { transient: true })
     }, { signal: listeners.signal })
 
     document.addEventListener('keydown', (event) => this.handleGlobalKeydown(event), { signal: listeners.signal })
