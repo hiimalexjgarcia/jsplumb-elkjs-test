@@ -25,9 +25,10 @@
           <i class="bi bi-braces" aria-hidden="true"></i>
         </button>
 
-        <button id="toggle-shortcuts" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Keyboard shortcuts" aria-keyshortcuts="?" aria-expanded="false" aria-controls="graph-shortcuts" title="Keyboard shortcuts (?)">
+        <button id="toggle-shortcuts" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Shortcuts" aria-keyshortcuts="?" aria-expanded="false" aria-controls="graph-shortcuts" title="Shortcuts (?)">
           <i class="bi bi-keyboard" aria-hidden="true"></i>
         </button>
+        <span class="graph-toolbar__divider" aria-hidden="true"></span>
 
         <label class="d-inline-flex align-items-center gap-2 small text-secondary ms-1" for="layout-direction" title="Layout direction">
           <i id="layout-direction-icon" class="bi bi-arrow-down" aria-hidden="true"></i>
@@ -49,6 +50,7 @@
             <option value="box">Box</option>
           </select>
         </label>
+        <span class="graph-toolbar__divider" aria-hidden="true"></span>
         <button id="connect-mode" class="btn btn-sm btn-outline-primary" type="button" aria-pressed="false" aria-label="Connect tasks" aria-keyshortcuts="C" title="Select a task, then connect (C)">
           <i class="bi bi-link-45deg" aria-hidden="true"></i>
         </button>
@@ -61,6 +63,7 @@
         <button id="insert-node-selected" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Insert task" title="Insert task between connected tasks" disabled>
           <i class="bi bi-diagram-2" aria-hidden="true"></i>
         </button>
+        <span class="graph-toolbar__divider" aria-hidden="true"></span>
         <div class="btn-group" role="group" aria-label="Task graph zoom">
           <button id="zoom-out" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Zoom out" aria-keyshortcuts="-" title="Zoom out (-)">
             <i class="bi bi-dash-lg" aria-hidden="true"></i>
@@ -78,9 +81,9 @@
         <button id="undo-last" type="button" class="btn btn-sm btn-outline-secondary graph-undo" aria-label="Undo last deletion" title="Undo last deletion (Ctrl+Z)" hidden>Undo</button>
         <span id="graph-selection-status" class="small text-secondary ms-2" aria-live="polite"></span>
       </div>
-      <div id="graph-shortcuts" class="graph-shortcuts" role="dialog" aria-label="Keyboard shortcuts" hidden>
+      <div id="graph-shortcuts" class="graph-shortcuts" role="dialog" aria-label="Shortcuts" hidden>
         <div class="graph-shortcuts__header">
-          <span class="graph-shortcuts__title">Keyboard shortcuts</span>
+          <span class="graph-shortcuts__title">Shortcuts</span>
           <button id="close-shortcuts" type="button" class="btn-close btn-close-sm" aria-label="Close shortcuts"></button>
         </div>
         <ul class="graph-shortcuts__list">
@@ -95,10 +98,25 @@
           <li><kbd>Esc</kbd> Clear selection / cancel</li>
           <li><kbd>?</kbd> Toggle this help</li>
         </ul>
-        <p class="graph-shortcuts__hint small text-secondary mb-0 mt-2">Tip: check a task to unlock tasks that depend on it. Right-click a task or edge for more actions.</p>
+        <p class="graph-shortcuts__hint small text-secondary mb-0 mt-2">Tip: check a task to unlock tasks that depend on it. <span class="hint-pointer">Right-click</span><span class="hint-touch">Long-press</span> a task or edge for more actions.</p>
+        <div class="graph-shortcuts__touch">
+          <p class="graph-shortcuts__subtitle small text-secondary mb-1 mt-2">Touch</p>
+          <ul class="graph-shortcuts__list">
+            <li><kbd>Tap</kbd> Select a task or edge</li>
+            <li><kbd>Long-press</kbd> Task and edge actions</li>
+            <li><kbd>Drag</kbd> Pan the canvas</li>
+            <li><kbd>Pinch</kbd> Zoom</li>
+          </ul>
+        </div>
       </div>
       <div id="graph-viewport" class="graph-viewport" role="region" aria-label="Task graph workspace">
-        <div class="position-absolute top-50 start-50 translate-middle text-secondary small" id="graph-empty-state">No tasks yet. Use “Add task” to start.</div>
+        <div class="graph-empty-state" id="graph-empty-state">
+          <p class="mb-3">No tasks yet.</p>
+          <button id="empty-add-node" type="button" class="btn btn-primary btn-sm">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+            Add your first task
+          </button>
+        </div>
         <div id="graph-surface" class="graph-surface">
           <div id="graph-canvas"></div>
         </div>

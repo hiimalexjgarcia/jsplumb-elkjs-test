@@ -218,9 +218,25 @@ graph-node,
     }
 }
 
+/* Group separators appear only where the toolbar is a long scrolling row, so
+   the control groups are easier to scan without adding desktop clutter. */
+.graph-toolbar__divider {
+    display: none;
+    align-self: center;
+    flex: 0 0 auto;
+    width: 1px;
+    height: 24px;
+    margin: 0 0.15rem;
+    background: var(--bs-border-color, #dee2e6);
+}
+
 /* Touch / small-screen targets: keep toolbar buttons and zoom controls at
    least 44px so they are comfortably tappable. */
 @media (pointer: coarse), (max-width: 767px) {
+    .graph-toolbar__divider {
+        display: block;
+    }
+
     .graph-toolbar .btn {
         flex: 0 0 auto;
         white-space: nowrap;
@@ -391,6 +407,57 @@ graph-node,
     line-height: 1.3;
 }
 
+/* Pointer-specific wording: mouse copy on pointer devices, touch copy on
+   touch-first devices. */
+.hint-touch {
+    display: none;
+}
+
+.graph-shortcuts__touch {
+    display: none;
+}
+
+@media (hover: none), (pointer: coarse) {
+    .hint-pointer {
+        display: none;
+    }
+
+    .hint-touch {
+        display: inline;
+    }
+
+    .graph-shortcuts__touch {
+        display: block;
+    }
+}
+
+/* Empty-state card: explains the demo and offers the primary action. It must
+   paint above #graph-surface, which comes later in the DOM. */
+.graph-empty-state {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    max-width: min(22rem, calc(100% - 2rem));
+    padding: 0 1rem;
+    text-align: center;
+    color: var(--bs-secondary-color, #6c757d);
+}
+
+.graph-empty-state[hidden] {
+    display: none;
+}
+
+/* The empty-state action is a primary control on phones: give it a full
+   touch target even though it uses the small button size. */
+.graph-empty-state .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 44px;
+}
+
 /* Phones and touch-first devices (including tablets wider than the phone
    breakpoint) dock the panel to the bottom and cap its height so it never
    covers the whole canvas. These rules follow the base styles so they win. */
@@ -446,6 +513,10 @@ graph-node,
     .graph-viewport {
         border-color: #495057;
         background-color: #212529;
+    }
+
+    .graph-empty-state {
+        color: #adb5bd;
     }
 
     .graph-edges path {

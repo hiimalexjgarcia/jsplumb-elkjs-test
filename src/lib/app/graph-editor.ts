@@ -65,6 +65,7 @@ export class GraphEditor {
   private readonly actionStatus: HTMLSpanElement
   private readonly selectionStatus: HTMLSpanElement | null
   private readonly undoButton: HTMLButtonElement | null
+  private readonly emptyAddButton: HTMLButtonElement | null
   private readonly graphDump: HTMLPreElement
   private readonly graphModal: Modal
   private readonly contextMenu: GraphContextMenu<GraphEditorAction>
@@ -76,6 +77,8 @@ export class GraphEditor {
   private disposed = false
   private statusTimer?: number
   private lastUndo?: UndoAction
+  /** Touch-first devices get tap/long-press wording instead of mouse/keyboard hints. */
+  private readonly coarsePointer = window.matchMedia('(hover: none), (pointer: coarse)').matches
   private readonly longPress = new LongPressDetector({
     onLongPress: (path, x, y) => this.showContextMenuAt(path, x, y),
     onTap: (event) => this.handleCanvasClick(event),
@@ -105,6 +108,7 @@ export class GraphEditor {
     this.actionStatus = requireElement(root, '#graph-action-status')
     this.selectionStatus = root.querySelector('#graph-selection-status')
     this.undoButton = root.querySelector('#undo-last')
+    this.emptyAddButton = root.querySelector('#empty-add-node')
     this.graphDump = requireElement(root, '#graph-dump')
     this.graphModal = Modal.getOrCreateInstance(requireElement(root, '#graph-modal'))
     const copyButton = root.querySelector<HTMLButtonElement>('#copy-graph-json')
@@ -202,6 +206,11 @@ export class GraphEditor {
     }, { signal: listeners.signal })
 
     this.addNodeButton.addEventListener('click', () => this.toggleAddNodePlacement(), { signal: listeners.signal })
+    this.emptyAddButton?.addEventListener('click', () => {
+      // The empty state is only shown with no nodes, and layout positions the
+      // new task, so a nominal position is enough.
+      this.placeNode({ x: 0, y: 0 })
+    }, { signal: listeners.signal })
 
     this.connectModeButton.addEventListener('click', () => {
       this.selection.toggleConnectMode()
@@ -293,7 +302,10 @@ export class GraphEditor {
     }
     this.pendingAddNode = !this.pendingAddNode
     this.syncAddNodeButton()
-    this.setStatus(this.pendingAddNode ? 'Click an empty area to place the node. Press Esc to cancel.' : 'Node placement canceled.')
+    const placingMessage = this.coarsePointer
+      ? 'Tap an empty area to place the task. Tap Add again to cancel.'
+      : 'Click an empty area to place the node. Press Esc to cancel.'
+    this.setStatus(this.pendingAddNode ? placingMessage : 'Node placement canceled.')
     if (!this.pendingAddNode) {
       window.setTimeout(() => {
         if (!this.pendingAddNode && this.actionStatus.textContent === 'Node placement canceled.') {
@@ -430,7 +442,9 @@ export class GraphEditor {
   private syncAddNodeButton(): void {
     this.addNodeButton.classList.toggle('active', this.pendingAddNode)
     this.addNodeButton.setAttribute('aria-pressed', String(this.pendingAddNode))
-    this.addNodeButton.title = this.pendingAddNode ? 'Cancel add node (Esc)' : 'Add node (N)'
+    this.addNodeButton.title = this.pendingAddNode
+      ? this.coarsePointer ? 'Cancel adding a task' : 'Cancel add node (Esc)'
+      : this.coarsePointer ? 'Add task' : 'Add node (N)'
   }
 
   dispose(): void {
