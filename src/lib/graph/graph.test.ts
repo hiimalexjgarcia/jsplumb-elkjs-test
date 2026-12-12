@@ -19,6 +19,40 @@ describe('Graph.getConnectedNodeIds', () => {
   })
 })
 
+describe('Graph neighbour queries', () => {
+  const graph = new Graph(
+    [
+      { id: 'a', label: 'A' },
+      { id: 'b', label: 'B' },
+      { id: 'c', label: 'C' },
+    ],
+    [
+      { id: 'ab', sourceNodeId: 'a', targetNodeId: 'b' },
+      { id: 'ac', sourceNodeId: 'a', targetNodeId: 'c' },
+      { id: 'bc', sourceNodeId: 'b', targetNodeId: 'c' },
+    ],
+  )
+
+  it('finds a node by id', () => {
+    expect(graph.getNode('b')?.label).toBe('B')
+    expect(graph.getNode('missing')).toBeUndefined()
+  })
+
+  it('returns incoming and outgoing edges', () => {
+    expect(graph.getIncomingEdges('c').map((edge) => edge.id)).toEqual(['ac', 'bc'])
+    expect(graph.getOutgoingEdges('a').map((edge) => edge.id)).toEqual(['ab', 'ac'])
+    expect(graph.getIncomingEdges('a')).toEqual([])
+    expect(graph.getOutgoingEdges('c')).toEqual([])
+  })
+
+  it('returns predecessor and successor ids', () => {
+    expect(graph.getPredecessorIds('c')).toEqual(['a', 'b'])
+    expect(graph.getSuccessorIds('a')).toEqual(['b', 'c'])
+    expect(graph.getPredecessorIds('a')).toEqual([])
+    expect(graph.getSuccessorIds('c')).toEqual([])
+  })
+})
+
 describe('Graph cycle prevention', () => {
   const buildGraph = (): Graph => new Graph(
     [

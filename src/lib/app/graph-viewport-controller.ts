@@ -10,7 +10,12 @@ interface PinchStart {
 
 const minimumZoom = 0.25
 const maximumZoom = 2.5
-const minimumTouchFitZoom = 0.55
+/**
+ * Touch screens stop fitting below this zoom: at ~0.55 the 100x50 nodes render
+ * at ~55x28 CSS px, which makes 12.8px labels and 44px targets unusable. The
+ * graph is pannable instead.
+ */
+const minimumTouchFitZoom = 0.9
 const wheelZoomFactor = 1.1
 const buttonZoomFactor = 1.2
 const fitViewportPadding = 24

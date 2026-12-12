@@ -1,3 +1,5 @@
+export { isEditablePath, isInteractivePath } from '../dom/interaction'
+
 export type GraphNodeElement = HTMLElementTagNameMap['graph-node']
 
 /** Elements that count as "the graph" for hit-testing empty canvas space. */
@@ -44,14 +46,6 @@ export function nodeFromPathOrPoint(
   y: number,
 ): GraphNodeElement | undefined {
   return nodeFromPath(path) ?? nodeAtPoint(container, x, y)
-}
-
-/** True when the event path targets a text-entry field (input/textarea/contenteditable). */
-export function isEditablePath(path: EventTarget[]): boolean {
-  return path.some((entry) =>
-    entry instanceof HTMLInputElement
-    || entry instanceof HTMLTextAreaElement
-    || (entry instanceof HTMLElement && entry.isContentEditable))
 }
 
 /** True when the topmost element at the client point is (inside) a graph element. */

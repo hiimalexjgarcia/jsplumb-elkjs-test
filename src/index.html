@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>jsplumb-elkjs-test</title>
+    <title>Task graph</title>
       <style>
       .github-ribbon { position: fixed; top: 0; right: 0; z-index: 1031; width: 149px; height: 149px; overflow: hidden; }
       .github-ribbon span { position: absolute; top: 38px; right: -42px; transform: rotate(45deg); background: #121621; color: #fff; padding: 4px 48px; font-size: 12px; font-weight: 600; box-shadow: 0 2px 4px rgba(0,0,0,.3); }
@@ -15,22 +15,23 @@
 
   </head>
   <body>
-    <main id="graph-editor" role="application" aria-label="Graph editor workspace">
-      <a href="#graph-viewport" class="visually-hidden-focusable">Skip to graph canvas</a>
-      <div class="d-flex flex-wrap align-items-center gap-2 m-3 graph-toolbar" role="toolbar" aria-label="Graph editor controls">
-        <button id="add-node" class="btn btn-sm btn-primary" type="button" aria-label="Add node" aria-keyshortcuts="N" title="Add node (N)">
+    <main id="graph-editor" role="application" aria-label="Task graph workspace">
+      <a href="#graph-viewport" class="visually-hidden-focusable">Skip to task graph</a>
+      <div class="d-flex flex-wrap align-items-center gap-2 m-3 graph-toolbar" role="toolbar" aria-label="Task graph controls">
+        <button id="add-node" class="btn btn-sm btn-primary" type="button" aria-label="Add task" aria-keyshortcuts="N" title="Add task (N)">
           <i class="bi bi-plus-lg" aria-hidden="true"></i>
         </button>
-        <button id="show-graph" class="btn btn-sm btn-secondary" type="button" aria-label="View graph JSON" aria-keyshortcuts="G" title="View graph JSON (G)">
+        <button id="show-graph" class="btn btn-sm btn-secondary" type="button" aria-label="View task graph JSON" aria-keyshortcuts="G" title="View task graph JSON (G)">
           <i class="bi bi-braces" aria-hidden="true"></i>
         </button>
 
-        <button id="toggle-shortcuts" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Keyboard shortcuts" aria-keyshortcuts="?" aria-expanded="false" aria-controls="graph-shortcuts" title="Keyboard shortcuts (?)">
+        <button id="toggle-shortcuts" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Shortcuts" aria-keyshortcuts="?" aria-expanded="false" aria-controls="graph-shortcuts" title="Shortcuts (?)">
           <i class="bi bi-keyboard" aria-hidden="true"></i>
         </button>
+        <span class="graph-toolbar__divider" aria-hidden="true"></span>
 
-        <label class="d-inline-flex align-items-center gap-2 small text-secondary ms-1" for="layout-direction">
-          Layout
+        <label class="d-inline-flex align-items-center gap-2 small text-secondary ms-1" for="layout-direction" title="Layout direction">
+          <i id="layout-direction-icon" class="bi bi-arrow-down" aria-hidden="true"></i>
           <select id="layout-direction" class="form-select form-select-sm" aria-label="Layout direction" style="width: auto;">
             <option value="DOWN" selected>Down</option>
             <option value="RIGHT">Right</option>
@@ -38,8 +39,8 @@
             <option value="LEFT">Left</option>
           </select>
         </label>
-        <label class="d-inline-flex align-items-center gap-2 small text-secondary ms-1" for="layout-algorithm">
-          Algorithm
+        <label class="d-inline-flex align-items-center gap-2 small text-secondary ms-1" for="layout-algorithm" title="Layout algorithm">
+          <i id="layout-algorithm-icon" class="bi bi-layers" aria-hidden="true"></i>
           <select id="layout-algorithm" class="form-select form-select-sm" aria-label="Layout algorithm" style="width: auto;">
             <option value="layered" selected>Layered</option>
             <option value="stress">Stress</option>
@@ -49,19 +50,21 @@
             <option value="box">Box</option>
           </select>
         </label>
-        <button id="connect-mode" class="btn btn-sm btn-outline-primary" type="button" aria-pressed="false" aria-label="Connect nodes" aria-keyshortcuts="C" title="Select a node, then connect (C)">
+        <span class="graph-toolbar__divider" aria-hidden="true"></span>
+        <button id="connect-mode" class="btn btn-sm btn-outline-primary" type="button" aria-pressed="false" aria-label="Connect tasks" aria-keyshortcuts="C" title="Select a task, then connect (C)">
           <i class="bi bi-link-45deg" aria-hidden="true"></i>
         </button>
-        <button id="edit-selected" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Edit selected" aria-keyshortcuts="E" title="Edit selected (E)" disabled>
+        <button id="edit-selected" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Edit selected task" aria-keyshortcuts="E" title="Edit selected task (E)" disabled>
           <i class="bi bi-pencil" aria-hidden="true"></i>
         </button>
-        <button id="delete-selected" class="btn btn-sm btn-outline-danger" type="button" aria-label="Delete selected" aria-keyshortcuts="Delete" title="Delete selected (Delete)" disabled>
+        <button id="delete-selected" class="btn btn-sm btn-outline-danger" type="button" aria-label="Delete selected task" aria-keyshortcuts="Delete" title="Delete selected task (Delete)" disabled>
           <i class="bi bi-trash" aria-hidden="true"></i>
         </button>
-        <button id="insert-node-selected" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Insert node" title="Insert node between connected nodes" disabled>
+        <button id="insert-node-selected" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Insert task" title="Insert task between connected tasks" disabled>
           <i class="bi bi-diagram-2" aria-hidden="true"></i>
         </button>
-        <div class="btn-group" role="group" aria-label="Graph zoom">
+        <span class="graph-toolbar__divider" aria-hidden="true"></span>
+        <div class="btn-group" role="group" aria-label="Task graph zoom">
           <button id="zoom-out" class="btn btn-sm btn-outline-secondary" type="button" aria-label="Zoom out" aria-keyshortcuts="-" title="Zoom out (-)">
             <i class="bi bi-dash-lg" aria-hidden="true"></i>
           </button>
@@ -75,31 +78,98 @@
       </div>
       <div class="graph-status-row">
         <span id="graph-action-status" class="small text-secondary" role="status" aria-live="polite"></span>
+        <span id="graph-history" class="graph-history" hidden>
+          <button id="undo-last" type="button" class="btn btn-sm btn-outline-secondary graph-undo" aria-label="Undo" aria-keyshortcuts="Control+Z Meta+Z" title="Undo (Ctrl+Z)" disabled>
+            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+          </button>
+          <button id="redo-last" type="button" class="btn btn-sm btn-outline-secondary graph-undo" aria-label="Redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" title="Redo (Ctrl+Shift+Z)" disabled>
+            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+          </button>
+        </span>
         <span id="graph-selection-status" class="small text-secondary ms-2" aria-live="polite"></span>
       </div>
-      <div id="graph-shortcuts" class="graph-shortcuts" role="dialog" aria-label="Keyboard shortcuts" hidden>
+      <div id="graph-shortcuts" class="graph-shortcuts" role="dialog" aria-label="Shortcuts" hidden>
         <div class="graph-shortcuts__header">
-          <span class="graph-shortcuts__title">Keyboard shortcuts</span>
+          <span class="graph-shortcuts__title">Shortcuts</span>
           <button id="close-shortcuts" type="button" class="btn-close btn-close-sm" aria-label="Close shortcuts"></button>
         </div>
         <ul class="graph-shortcuts__list">
-          <li><kbd>N</kbd> Add node</li>
+          <li><kbd>N</kbd> Add task</li>
           <li><kbd>Delete</kbd> Delete selection</li>
-          <li><kbd>E</kbd> Edit selected</li>
+          <li><kbd>E</kbd> Edit selected task</li>
           <li><kbd>C</kbd> Connect mode</li>
           <li><kbd>F</kbd> Fit graph</li>
           <li><kbd>+</kbd> / <kbd>-</kbd> Zoom in / out</li>
-          <li><kbd>G</kbd> View graph JSON</li>
+          <li><kbd>G</kbd> View task graph JSON</li>
+          <li><kbd>Ctrl/Cmd+C</kbd> Copy selected task</li>
+          <li><kbd>Ctrl/Cmd+X</kbd> Cut selected task</li>
+          <li><kbd>Ctrl/Cmd+V</kbd> Paste</li>
+          <li><kbd>Ctrl/Cmd+D</kbd> Duplicate selected task</li>
+          <li><kbd>Ctrl/Cmd+Z</kbd> Undo</li>
+          <li><kbd>Ctrl/Cmd+Shift+Z</kbd> Redo</li>
           <li><kbd>Esc</kbd> Clear selection / cancel</li>
           <li><kbd>?</kbd> Toggle this help</li>
         </ul>
-        <p class="graph-shortcuts__hint small text-secondary mb-0 mt-2">Tip: right-click a node or edge for more actions. Drag the dot to connect.</p>
+        <p class="graph-shortcuts__hint small text-secondary mb-0 mt-2">Tip: check a task to unlock tasks that depend on it. <span class="hint-pointer">Right-click</span><span class="hint-touch">Long-press</span> a task or edge for more actions.</p>
+        <div class="graph-shortcuts__touch">
+          <p class="graph-shortcuts__subtitle small text-secondary mb-1 mt-2">Touch</p>
+          <ul class="graph-shortcuts__list">
+            <li><kbd>Tap</kbd> Select a task or edge to open the bottom action bar</li>
+            <li><kbd>Long-press</kbd> Task and edge actions</li>
+            <li><kbd>Drag</kbd> Pan the canvas</li>
+            <li><kbd>Pinch</kbd> Zoom</li>
+          </ul>
+        </div>
       </div>
-      <div id="graph-viewport" class="graph-viewport" role="region" aria-label="Graph workspace">
-        <div class="position-absolute top-50 start-50 translate-middle text-secondary small" id="graph-empty-state">No nodes yet. Use “Add node” to start.</div>
+      <div id="graph-viewport" class="graph-viewport" role="region" aria-label="Task graph workspace">
+        <div class="graph-empty-state" id="graph-empty-state">
+          <p class="mb-3">No tasks yet.</p>
+          <button id="empty-add-node" type="button" class="btn btn-primary btn-sm">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+            Add your first task
+          </button>
+        </div>
         <div id="graph-surface" class="graph-surface">
           <div id="graph-canvas"></div>
         </div>
+      </div>
+      <div id="graph-selection-bar" class="graph-selection-bar" role="toolbar" aria-label="Selection and clipboard actions" hidden>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-selection-action="undo">
+          <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+          <span>Undo</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-selection-action="redo">
+          <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+          <span>Redo</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-selection-action="edit" aria-label="Edit selected task" title="Edit selected task">
+          <i class="bi bi-pencil" aria-hidden="true"></i>
+          <span>Edit</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-selection-action="copy" aria-label="Copy selected task" title="Copy selected task">
+          <i class="bi bi-copy" aria-hidden="true"></i>
+          <span>Copy</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-selection-action="cut" aria-label="Cut selected task" title="Cut selected task">
+          <i class="bi bi-scissors" aria-hidden="true"></i>
+          <span>Cut</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-selection-action="insert" aria-label="Insert task on connection" title="Insert task on connection">
+          <i class="bi bi-diagram-2" aria-hidden="true"></i>
+          <span>Insert</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-selection-action="paste" aria-label="Paste task" title="Paste task">
+          <i class="bi bi-clipboard" aria-hidden="true"></i>
+          <span>Paste</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-danger" data-selection-action="delete" aria-label="Delete selection" title="Delete selection">
+          <i class="bi bi-trash" aria-hidden="true"></i>
+          <span>Delete</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-primary" data-selection-action="add" aria-label="Add task" aria-pressed="false" title="Add task">
+          <i class="bi bi-plus-lg" aria-hidden="true"></i>
+          <span>Add</span>
+        </button>
       </div>
       <div
         id="graph-modal"
@@ -111,11 +181,11 @@
         <div class="modal-dialog modal-dialog-scrollable modal-lg">
           <div class="modal-content">
             <div class="modal-header">
-              <h1 id="graph-modal-title" class="modal-title fs-5">Graph JSON</h1>
+              <h1 id="graph-modal-title" class="modal-title fs-5">Task graph JSON</h1>
               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-              <p class="small text-secondary">Developer view of the current graph state.</p>
+              <p class="small text-secondary">Developer view of the current task graph state.</p>
               <pre id="graph-dump" class="mb-0"></pre>
             </div>
             <div class="modal-footer">

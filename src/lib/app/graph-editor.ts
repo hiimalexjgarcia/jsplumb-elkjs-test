@@ -1,16 +1,35 @@
 import Modal from 'bootstrap/js/dist/modal'
 import { GraphContextMenu } from '../ui/graph-context-menu'
+import { GraphSelectionBar, type SelectionBarAction } from '../ui/graph-selection-bar'
 import { nodePositionFromCenter } from '../graph/node-geometry'
 import type { Graph, GraphPosition } from '../graph/graph'
 import type { LayoutAlgorithm, LayoutDirection } from '../layout/elk-layout'
 import { GraphCanvas } from './graph-canvas'
-import { GraphSelectionController, type UndoAction } from './graph-selection-controller'
+import { GraphClipboard } from './graph-clipboard'
+import { GraphHistory, type GraphSnapshot } from './graph-history'
+import { GraphSelectionController } from './graph-selection-controller'
 import { LongPressDetector } from './long-press-detector'
-import { edgeFromPath, isEditablePath, nodeFromPath, nodeFromPathOrPoint } from './graph-dom'
+import { edgeFromPath, isEditablePath, isInteractivePath, nodeFromPath, nodeFromPathOrPoint } from './graph-dom'
 
 /** How long the transient "Zoom N%" status stays before it is cleared. */
 const zoomStatusDurationMs = 1500
 const actionStatusDurationMs = 2200
+
+const layoutDirectionIcons: Record<LayoutDirection, string> = {
+  DOWN: 'bi-arrow-down',
+  RIGHT: 'bi-arrow-right',
+  UP: 'bi-arrow-up',
+  LEFT: 'bi-arrow-left',
+}
+
+const layoutAlgorithmIcons: Record<LayoutAlgorithm, string> = {
+  layered: 'bi-layers',
+  stress: 'bi-bounding-box-circles',
+  force: 'bi-magnet',
+  radial: 'bi-bullseye',
+  mrtree: 'bi-tree',
+  box: 'bi-grid-3x3-gap',
+}
 
 type GraphEditorAction =
   | { type: 'edit-node'; nodeId: string }
@@ -19,6 +38,15 @@ type GraphEditorAction =
   | { type: 'insert-node'; edgeId: string }
   | { type: 'add-node'; position: GraphPosition }
   | { type: 'connect-node'; nodeId: string }
+  | { type: 'copy-node' }
+  | { type: 'cut-node' }
+  | { type: 'duplicate-node' }
+  | { type: 'paste' }
+
+export interface GraphEditorOptions {
+  /** Called after any undoable graph change, including undo and redo. */
+  onGraphChange?: () => void
+}
 
 function requireElement<T extends Element>(root: ParentNode, selector: string): T {
   const element = root.querySelector<T>(selector)
@@ -29,6 +57,7 @@ function requireElement<T extends Element>(root: ParentNode, selector: string): 
 }
 
 export class GraphEditor {
+  private readonly root: HTMLElement
   private readonly container: HTMLDivElement
   private readonly viewport: HTMLDivElement
   private readonly addNodeButton: HTMLButtonElement
@@ -37,6 +66,8 @@ export class GraphEditor {
   private readonly closeShortcutsButton: HTMLButtonElement | null
   private readonly layoutDirectionSelect: HTMLSelectElement
   private readonly layoutAlgorithmSelect: HTMLSelectElement
+  private readonly layoutDirectionIcon: HTMLElement | null
+  private readonly layoutAlgorithmIcon: HTMLElement | null
   private readonly connectModeButton: HTMLButtonElement
   private readonly editSelectedButton: HTMLButtonElement
   private readonly deleteSelectedButton: HTMLButtonElement
@@ -46,17 +77,31 @@ export class GraphEditor {
   private readonly fitGraphButton: HTMLButtonElement
   private readonly actionStatus: HTMLSpanElement
   private readonly selectionStatus: HTMLSpanElement | null
+  private readonly undoButton: HTMLButtonElement | null
+  private readonly redoButton: HTMLButtonElement | null
+  private readonly emptyAddButton: HTMLButtonElement | null
   private readonly graphDump: HTMLPreElement
   private readonly graphModal: Modal
   private readonly contextMenu: GraphContextMenu<GraphEditorAction>
+  private readonly selectionBar?: GraphSelectionBar
   private readonly canvas: GraphCanvas
   private readonly selection: GraphSelectionController
+  private readonly history: GraphHistory
+  private readonly clipboard: GraphClipboard
+  private readonly onGraphChange: () => void
   private mounted = false
   private pendingAddNode = false
+  private editingLabel = false
   private listenerController?: AbortController
+  private unsubscribeHistory?: () => void
+  private unsubscribeClipboard?: () => void
   private disposed = false
   private statusTimer?: number
-  private lastUndo?: UndoAction
+  private pendingLabelSnapshot?: GraphSnapshot
+  private pasteHandledByEvent = false
+  private pasteFallbackTimer?: number
+  /** Touch-first devices get tap/long-press wording instead of mouse/keyboard hints. */
+  private readonly coarsePointer = window.matchMedia('(hover: none), (pointer: coarse)').matches
   private readonly longPress = new LongPressDetector({
     onLongPress: (path, x, y) => this.showContextMenuAt(path, x, y),
     onTap: (event) => this.handleCanvasClick(event),
@@ -65,7 +110,12 @@ export class GraphEditor {
   constructor(
     root: HTMLElement,
     private readonly graph: Graph,
+    options: GraphEditorOptions = {},
   ) {
+    this.root = root
+    this.onGraphChange = options.onGraphChange ?? (() => {})
+    this.history = new GraphHistory(graph)
+    this.clipboard = new GraphClipboard()
     this.container = requireElement(root, '#graph-canvas')
     this.viewport = requireElement(root, '#graph-viewport')
     this.addNodeButton = requireElement(root, '#add-node')
@@ -74,6 +124,8 @@ export class GraphEditor {
     this.closeShortcutsButton = root.querySelector('#close-shortcuts')
     this.layoutDirectionSelect = requireElement(root, '#layout-direction')
     this.layoutAlgorithmSelect = requireElement(root, '#layout-algorithm')
+    this.layoutDirectionIcon = root.querySelector('#layout-direction-icon')
+    this.layoutAlgorithmIcon = root.querySelector('#layout-algorithm-icon')
     this.connectModeButton = requireElement(root, '#connect-mode')
     this.editSelectedButton = requireElement(root, '#edit-selected')
     this.deleteSelectedButton = requireElement(root, '#delete-selected')
@@ -83,6 +135,9 @@ export class GraphEditor {
     this.fitGraphButton = requireElement(root, '#fit-graph')
     this.actionStatus = requireElement(root, '#graph-action-status')
     this.selectionStatus = root.querySelector('#graph-selection-status')
+    this.undoButton = root.querySelector('#undo-last')
+    this.redoButton = root.querySelector('#redo-last')
+    this.emptyAddButton = root.querySelector('#empty-add-node')
     this.graphDump = requireElement(root, '#graph-dump')
     this.graphModal = Modal.getOrCreateInstance(requireElement(root, '#graph-modal'))
     const copyButton = root.querySelector<HTMLButtonElement>('#copy-graph-json')
@@ -104,23 +159,37 @@ export class GraphEditor {
       {
         layoutDirection: this.layoutDirectionSelect.value as LayoutDirection,
         layoutAlgorithm: this.layoutAlgorithmSelect.value as LayoutAlgorithm,
+        history: this.history,
       },
     )
     this.selection = new GraphSelectionController({
       container: this.container,
       graph,
       canvas: this.canvas,
+      history: this.history,
+      clipboard: this.clipboard,
       buttons: {
         connect: this.connectModeButton,
         edit: this.editSelectedButton,
         delete: this.deleteSelectedButton,
         insert: this.insertSelectedButton,
       },
+      onSelectionChange: () => this.syncSelectionBar(),
       onSelectionStatus: (message) => this.setSelectionStatus(message),
-      onUndoAction: (action) => { this.lastUndo = action },
       onStatus: (message, options) => this.setStatus(message, options),
     })
     this.contextMenu = new GraphContextMenu<GraphEditorAction>((action) => this.handleContextAction(action))
+    const selectionBarElement = root.querySelector<HTMLElement>('#graph-selection-bar')
+    if (selectionBarElement) {
+      this.selectionBar = new GraphSelectionBar(selectionBarElement, (action) => this.handleSelectionBarAction(action))
+      this.root.classList.add('graph-editor--has-selection-bar')
+    }
+    this.unsubscribeHistory = this.history.subscribe(() => {
+      this.syncHistoryButtons()
+      this.syncSelectionBar()
+      this.onGraphChange()
+    })
+    this.unsubscribeClipboard = this.clipboard.subscribe(() => this.syncSelectionBar())
   }
 
   mount(): void {
@@ -158,7 +227,7 @@ export class GraphEditor {
       }
 
       const path = event.composedPath()
-      if (isEditablePath(path)) {
+      if (isInteractivePath(path)) {
         return
       }
 
@@ -177,6 +246,11 @@ export class GraphEditor {
     }, { signal: listeners.signal })
 
     this.addNodeButton.addEventListener('click', () => this.toggleAddNodePlacement(), { signal: listeners.signal })
+    this.emptyAddButton?.addEventListener('click', () => {
+      // The empty state is only shown with no nodes, and layout positions the
+      // new task, so a nominal position is enough.
+      this.placeNode({ x: 0, y: 0 })
+    }, { signal: listeners.signal })
 
     this.connectModeButton.addEventListener('click', () => {
       this.selection.toggleConnectMode()
@@ -195,6 +269,56 @@ export class GraphEditor {
     this.fitGraphButton.addEventListener('click', () => {
       this.canvas.fitToScreen()
     }, { signal: listeners.signal })
+    this.undoButton?.addEventListener('click', () => this.undo(), { signal: listeners.signal })
+    this.redoButton?.addEventListener('click', () => this.redo(), { signal: listeners.signal })
+
+    // Label edits update the model in GraphInteractionController, so capture
+    // the pre-edit state here and commit when the label actually changes.
+    this.container.addEventListener('label-edit-start', () => {
+      this.pendingLabelSnapshot = this.history.capture()
+      this.editingLabel = true
+      this.syncSelectionBar()
+    }, { signal: listeners.signal })
+    this.container.addEventListener('label-edit-end', () => {
+      this.editingLabel = false
+      this.syncSelectionBar()
+      // `label-edit-end` fires synchronously before `label-change`, so clear on
+      // the microtask queue to discard cancelled or unchanged edits without
+      // clearing a real change before `label-change` commits it.
+      queueMicrotask(() => {
+        this.pendingLabelSnapshot = undefined
+      })
+    }, { signal: listeners.signal })
+    this.container.addEventListener('label-change', () => {
+      const before = this.pendingLabelSnapshot
+      this.pendingLabelSnapshot = undefined
+      if (before) {
+        this.history.commit('Edit node label', 'Label restored.', before)
+      }
+    }, { signal: listeners.signal })
+
+    // Import versioned payloads pasted from another tab, or fall back to the
+    // in-memory clipboard when the system payload is unrelated or unavailable.
+    document.addEventListener('paste', (event) => {
+      if (isEditablePath(event.composedPath())) {
+        return
+      }
+      if (document.querySelector('#graph-modal.show')
+        || document.querySelector('.dropdown-menu[role="menu"]:not([hidden])')) {
+        return
+      }
+      this.pasteHandledByEvent = true
+      window.clearTimeout(this.pasteFallbackTimer)
+      this.pasteFallbackTimer = undefined
+      const text = event.clipboardData?.getData('text/plain')
+      const imported = Boolean(text && this.clipboard.importText(text))
+      if (!imported && !this.clipboard.hasContent) {
+        this.setStatus('Nothing to paste.', { transient: true })
+        return
+      }
+      event.preventDefault()
+      void this.selection.paste()
+    }, { signal: listeners.signal })
 
     this.showGraphButton.addEventListener('click', () => this.showGraph(), { signal: listeners.signal })
     this.toggleShortcutsButton.addEventListener('click', () => this.toggleShortcuts(), { signal: listeners.signal })
@@ -202,37 +326,97 @@ export class GraphEditor {
     this.layoutDirectionSelect.addEventListener('change', () => {
       const value = this.layoutDirectionSelect.value as LayoutDirection
       this.canvas.setLayoutDirection(value)
+      this.syncLayoutIcons()
       this.setStatus(`Layout: ${value.toLowerCase()}.`, { transient: true })
     }, { signal: listeners.signal })
     this.layoutAlgorithmSelect.addEventListener('change', () => {
       this.canvas.setLayoutAlgorithm(this.layoutAlgorithmSelect.value as LayoutAlgorithm)
+      this.syncLayoutIcons()
       this.setStatus(`Algorithm: ${this.layoutAlgorithmSelect.value}.`, { transient: true })
     }, { signal: listeners.signal })
 
     document.addEventListener('keydown', (event) => this.handleGlobalKeydown(event), { signal: listeners.signal })
 
     this.canvas.mount()
+    this.selectionBar?.mount()
 
     const panel = document.getElementById('graph-shortcuts')
     if (panel) {
       const stored = localStorage.getItem('graph-shortcuts-visible')
       const isSmall = window.matchMedia('(max-width: 767px)').matches
-      const visible = stored === null ? !isSmall : stored === 'true'
+      // Touch-first devices should start with the panel closed even when wide
+      // (tablets) or when a desktop-sized window persisted it open.
+      const isTouchFirst = window.matchMedia('(hover: none), (pointer: coarse)').matches
+      const visible = stored === null ? !isSmall && !isTouchFirst : stored === 'true' && !isTouchFirst
       this.setShortcutsVisible(visible)
     }
     this.syncAddNodeButton()
+    this.syncLayoutIcons()
+    this.syncHistoryButtons()
+    this.syncSelectionBar()
+  }
+
+  private syncHistoryButtons(): void {
+    const canUndo = this.history.canUndo
+    const canRedo = this.history.canRedo
+    const history = this.actionStatus.closest('.graph-status-row')
+      ?.querySelector<HTMLElement>('#graph-history')
+    if (history) {
+      history.hidden = !canUndo && !canRedo
+    }
+    this.actionStatus.closest('.graph-status-row')
+      ?.classList.toggle('graph-status-row--has-undo', canUndo || canRedo)
+
+    if (this.undoButton) {
+      this.undoButton.disabled = !canUndo
+      const title = canUndo && this.history.undoLabel
+        ? `Undo ${this.history.undoLabel.toLowerCase()} (Ctrl+Z)`
+        : 'Undo (Ctrl+Z)'
+      this.undoButton.title = title
+      this.undoButton.setAttribute('aria-label', title)
+    }
+    if (this.redoButton) {
+      this.redoButton.disabled = !canRedo
+      const title = canRedo && this.history.redoLabel
+        ? `Redo ${this.history.redoLabel.toLowerCase()} (Ctrl+Shift+Z)`
+        : 'Redo (Ctrl+Shift+Z)'
+      this.redoButton.title = title
+      this.redoButton.setAttribute('aria-label', title)
+    }
+  }
+
+  private syncLayoutIcons(): void {
+    const direction = this.layoutDirectionSelect.value as LayoutDirection
+    const algorithm = this.layoutAlgorithmSelect.value as LayoutAlgorithm
+    this.setIconClass(this.layoutDirectionIcon, layoutDirectionIcons[direction] ?? 'bi-arrows-move')
+    this.setIconClass(this.layoutAlgorithmIcon, layoutAlgorithmIcons[algorithm] ?? 'bi-diagram-3')
+  }
+
+  private setIconClass(icon: HTMLElement | null, iconClass: string): void {
+    if (!icon) {
+      return
+    }
+    // Keep any non-icon classes (spacing, sizing) on the element.
+    for (const className of [...icon.classList]) {
+      if (className.startsWith('bi-')) {
+        icon.classList.remove(className)
+      }
+    }
+    icon.classList.add(iconClass)
   }
 
   private toggleAddNodePlacement(): void {
     if (this.selection.selectionType === 'edge') {
       this.selection.insertSelectedEdge()
-      this.setStatus('Node inserted on edge.', { transient: true })
       this.focusAddNode()
       return
     }
     this.pendingAddNode = !this.pendingAddNode
     this.syncAddNodeButton()
-    this.setStatus(this.pendingAddNode ? 'Click an empty area to place the node. Press Esc to cancel.' : 'Node placement canceled.')
+    const placingMessage = this.coarsePointer
+      ? 'Tap an empty area to place the task. Tap Add again to cancel.'
+      : 'Click an empty area to place the node. Press Esc to cancel.'
+    this.setStatus(this.pendingAddNode ? placingMessage : 'Node placement canceled.')
     if (!this.pendingAddNode) {
       window.setTimeout(() => {
         if (!this.pendingAddNode && this.actionStatus.textContent === 'Node placement canceled.') {
@@ -244,12 +428,17 @@ export class GraphEditor {
 
   /** Add a node, render it, select it, and prompt for its label. */
   private placeNode(position: GraphPosition): void {
+    const before = this.history.capture()
     const node = this.graph.addNode(position)
-    this.canvas.render().catch(console.error)
-    this.selection.selectNode(node.id)
+    this.history.commit('Add node', 'Added node removed.', before)
     this.setStatus('Node added.', { transient: true })
-    this.focusAddNode()
-    requestAnimationFrame(() => this.canvas.getNodeElement(node.id)?.editLabel())
+    this.canvas.render().then(() => {
+      if (this.disposed || !this.graph.getNode(node.id)) {
+        return
+      }
+      this.selection.selectNode(node.id)
+      this.canvas.getNodeElement(node.id)?.editLabel()
+    }).catch(console.error)
   }
 
   private showGraph(): void {
@@ -276,13 +465,55 @@ export class GraphEditor {
       return
     }
 
-    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && (event.key === 'z' || event.key === 'Z')) {
-      event.preventDefault()
-      this.undoLast()
-      return
-    }
-
     if (event.ctrlKey || event.metaKey) {
+      const key = event.key.toLowerCase()
+      if (key === 'z') {
+        event.preventDefault()
+        if (event.shiftKey) {
+          this.redo()
+        } else {
+          this.undo()
+        }
+        return
+      }
+      if (key === 'y' && !event.shiftKey) {
+        event.preventDefault()
+        this.redo()
+        return
+      }
+      if (event.shiftKey) {
+        return
+      }
+      if (key === 'c') {
+        if (this.hasTextSelection()) {
+          return
+        }
+        event.preventDefault()
+        this.selection.copySelection()
+        return
+      }
+      if (key === 'x') {
+        event.preventDefault()
+        this.cutSelection()
+        return
+      }
+      if (key === 'v') {
+        // Let the browser dispatch `paste` first so cross-tab clipboard data
+        // wins; fall back to the in-memory clipboard if no `paste` arrives.
+        this.pasteHandledByEvent = false
+        window.clearTimeout(this.pasteFallbackTimer)
+        this.pasteFallbackTimer = window.setTimeout(() => {
+          this.pasteFallbackTimer = undefined
+          if (!this.disposed && !this.pasteHandledByEvent) {
+            void this.selection.paste()
+          }
+        }, 0)
+        return
+      }
+      if (key === 'd') {
+        event.preventDefault()
+        this.selection.duplicateSelection()
+      }
       return
     }
 
@@ -369,7 +600,10 @@ export class GraphEditor {
   private syncAddNodeButton(): void {
     this.addNodeButton.classList.toggle('active', this.pendingAddNode)
     this.addNodeButton.setAttribute('aria-pressed', String(this.pendingAddNode))
-    this.addNodeButton.title = this.pendingAddNode ? 'Cancel add node (Esc)' : 'Add node (N)'
+    this.addNodeButton.title = this.pendingAddNode
+      ? this.coarsePointer ? 'Cancel adding a task' : 'Cancel add node (Esc)'
+      : this.coarsePointer ? 'Add task' : 'Add node (N)'
+    this.syncSelectionBar()
   }
 
   dispose(): void {
@@ -380,7 +614,15 @@ export class GraphEditor {
     this.longPress.dispose()
     window.clearTimeout(this.statusTimer)
     this.statusTimer = undefined
+    window.clearTimeout(this.pasteFallbackTimer)
+    this.pasteFallbackTimer = undefined
+    this.unsubscribeHistory?.()
+    this.unsubscribeHistory = undefined
+    this.unsubscribeClipboard?.()
+    this.unsubscribeClipboard = undefined
     this.listenerController?.abort()
+    this.selectionBar?.dispose()
+    this.root.classList.remove('graph-editor--has-selection-bar')
     this.contextMenu.dispose()
     this.canvas.dispose()
   }
@@ -409,6 +651,7 @@ export class GraphEditor {
         return
       }
       this.contextMenu.show([
+        ...(this.clipboard.hasContent ? [{ label: 'Paste node', action: { type: 'paste' as const } }] : []),
         { label: 'Add node', action: { type: 'add-node', position: nodePositionFromCenter(point) } },
       ], x, y, this.addNodeButton)
     }
@@ -442,6 +685,9 @@ export class GraphEditor {
     const bounds = node.getBoundingClientRect()
     this.contextMenu.show([
       { label: 'Edit label', action: { type: 'edit-node', nodeId: node.id } },
+      { label: 'Copy node', action: { type: 'copy-node' } },
+      { label: 'Cut node', action: { type: 'cut-node' } },
+      { label: 'Duplicate node', action: { type: 'duplicate-node' } },
       { label: 'Connect from here', action: { type: 'connect-node', nodeId: node.id } },
       { label: 'Delete node', action: { type: 'delete-node', nodeId: node.id }, destructive: true },
     ], x || bounds.left, y || bounds.bottom, node)
@@ -480,7 +726,6 @@ export class GraphEditor {
         break
       case 'insert-node': {
         this.selection.insertEdgeById(action.edgeId)
-        this.setStatus('Node inserted on edge.', { transient: true })
         this.focusAddNode()
         break
       }
@@ -488,6 +733,18 @@ export class GraphEditor {
         this.placeNode(action.position)
         break
       }
+      case 'copy-node':
+        this.copySelection()
+        break
+      case 'cut-node':
+        this.cutSelection()
+        break
+      case 'duplicate-node':
+        this.duplicateSelection()
+        break
+      case 'paste':
+        void this.paste()
+        break
     }
   }
 
@@ -519,17 +776,112 @@ export class GraphEditor {
     this.addNodeButton.focus()
   }
 
-  undoLast(): void {
-    const action = this.lastUndo
-    if (!action) {
+  copySelection(): void {
+    this.selection.copySelection()
+  }
+
+  cutSelection(): void {
+    if (this.selection.cutSelection()) {
+      this.focusAddNode()
+    }
+  }
+
+  paste(): Promise<void> {
+    return this.selection.paste()
+  }
+
+  duplicateSelection(): void {
+    this.selection.duplicateSelection()
+  }
+
+  undo(): void {
+    this.pendingLabelSnapshot = undefined
+    this.editingLabel = false
+    const entry = this.history.undo()
+    if (!entry) {
+      this.syncSelectionBar()
       this.setStatus('Nothing to undo.', { transient: true })
       return
     }
-    this.graph.nodes.splice(0, this.graph.nodes.length, ...action.snapshot.nodes.map((n) => ({ ...n, position: n.position ? { ...n.position } : undefined })))
-    this.graph.edges.splice(0, this.graph.edges.length, ...action.snapshot.edges.map((e) => ({ ...e })))
-    this.lastUndo = undefined
     this.selection.clear()
     this.canvas.render().catch(console.error)
-    this.setStatus(action.message, { transient: true })
+    this.setStatus(entry.message, { transient: true })
+  }
+
+  redo(): void {
+    this.pendingLabelSnapshot = undefined
+    this.editingLabel = false
+    const entry = this.history.redo()
+    if (!entry) {
+      this.syncSelectionBar()
+      this.setStatus('Nothing to redo.', { transient: true })
+      return
+    }
+    this.selection.clear()
+    this.canvas.render().catch(console.error)
+    this.setStatus(`Redo: ${entry.label.toLowerCase()}.`, { transient: true })
+  }
+
+  private syncSelectionBar(): void {
+    this.selectionBar?.update({
+      selectionType: this.selection.selectionType,
+      canUndo: this.history.canUndo,
+      canRedo: this.history.canRedo,
+      undoLabel: this.history.undoLabel,
+      redoLabel: this.history.redoLabel,
+      hasClipboard: this.clipboard.hasContent,
+      pendingAddNode: this.pendingAddNode,
+      editingLabel: this.editingLabel,
+    })
+  }
+
+  private handleSelectionBarAction(action: SelectionBarAction): void {
+    switch (action) {
+      case 'undo':
+        this.undo()
+        break
+      case 'redo':
+        this.redo()
+        break
+      case 'edit':
+        this.selection.editSelection()
+        break
+      case 'copy':
+        this.copySelection()
+        break
+      case 'cut':
+        this.selection.cutSelection()
+        break
+      case 'paste':
+        void this.paste()
+        break
+      case 'insert':
+        this.selection.insertSelectedEdge()
+        break
+      case 'delete':
+        this.selection.deleteSelection()
+        break
+      case 'add':
+        this.toggleAddNodePlacement()
+        break
+    }
+  }
+
+  /** Backwards-compatible alias for the original single-level undo method. */
+  undoLast(): void {
+    this.undo()
+  }
+
+  /**
+   * Run a demo-level mutation as one undoable action. The library does not
+   * know about task state; the demo supplies the mutation and message.
+   */
+  recordHistory(label: string, message: string, mutate: () => void): void {
+    this.history.record(label, message, mutate)
+  }
+
+  private hasTextSelection(): boolean {
+    const selection = window.getSelection()
+    return Boolean(selection && !selection.isCollapsed && selection.toString().trim().length > 0)
   }
 }

@@ -1,5 +1,5 @@
 import type { Graph } from '../graph/graph'
-import { isEditablePath, nodeFromPathOrPoint } from './graph-dom'
+import { isInteractivePath, nodeFromPathOrPoint } from './graph-dom'
 
 /**
  * Node-level interaction wiring: focus management and label edits.
@@ -38,6 +38,9 @@ export class GraphInteractionController {
   attachNode(node: HTMLElementTagNameMap['graph-node'], id: string): void {
     node.addEventListener('label-change', ({ detail }) => {
       this.graph.updateNodeLabel(id, detail.label)
+      // Label edits do not trigger a render, so keep the accessible name in
+      // sync with the same format the scene renderer uses.
+      node.setAttribute('aria-label', `Node: ${detail.label}`)
     })
   }
 
@@ -52,7 +55,7 @@ export class GraphInteractionController {
 
   private focusNodeAtEvent(event: MouseEvent): void {
     const path = event.composedPath()
-    if (isEditablePath(path)) {
+    if (isInteractivePath(path)) {
       return
     }
 

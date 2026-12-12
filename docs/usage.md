@@ -23,7 +23,51 @@ const editor = new GraphEditor(root, graph)
 editor.mount()
 ```
 
-`GraphEditor` reads the toolbar and canvas elements by id from `root`. Use the markup in [`src/index.html`](../src/index.html) as the reference layout.
+`GraphEditor` reads the toolbar and canvas elements by id from `root`. Use the markup in [`src/index.html`](../src/index.html) as the reference layout. If present, the optional `#layout-direction-icon` and `#layout-algorithm-icon` elements get a `bi-*` class that matches the current layout selection. The shortcuts panel opens by default on pointer devices, stays closed on narrow or touch-first devices, and can always be toggled from the toolbar. On touch-first devices it also lists the touch gestures. An optional `#empty-add-node` button adds the first node directly, so an empty-state card can offer a primary action.
+
+Fit-to-screen keeps at least `0.9` zoom on touch-first devices so node labels stay legible; when the graph is larger than the viewport it is pannable and pinch-zoomable below that point.
+
+## Undo, redo and clipboard
+
+`GraphEditor` keeps a snapshot history of the last 50 graph changes (including node adds, deletes, connections, label edits, and isolated-node drags) and supports copy, cut, paste and duplicate for the selected node.
+
+| Action | Shortcut |
+| --- | --- |
+| Undo | `Ctrl/Cmd+Z` |
+| Redo | `Ctrl/Cmd+Shift+Z` or `Ctrl/Cmd+Y` |
+| Copy node | `Ctrl/Cmd+C` |
+| Cut node | `Ctrl/Cmd+X` |
+| Paste | `Ctrl/Cmd+V` |
+| Duplicate node | `Ctrl/Cmd+D` |
+
+Every action is also in the node and empty-space context menus, so touch users reach them with a long-press. The optional `#undo-last` and `#redo-last` buttons live in a `.graph-history` element; they are disabled when the matching stack is empty and expose the action name in their tooltip.
+
+On touch and narrow viewports, an optional `#graph-selection-bar` element containing `[data-selection-action]` buttons (`undo`, `redo`, `edit`, `copy`, `cut`, `insert`, `paste`, `delete`, `add`) acts as a bottom contextual toolbar. When `#graph-selection-bar` is present, it replaces the status-row `#graph-history` buttons on coarse/narrow viewports and automatically hides while inline label editing is active.
+
+Copy takes the node only. Cut also takes its incident edges, and paste reconnects them; edges whose endpoint is gone or that would duplicate or create a cycle are skipped. Once a cut fragment is pasted, subsequent pastes downgrade to copies so they do not re-wire incident edges or re-import the stale cut payload. Pasted nodes get new IDs and de-duplicated `(copy)` labels when an identical label already exists.
+
+Fragments are also written to the system clipboard as a versioned JSON envelope, so a paste in another tab works on desktop when the browser allows clipboard writes. Same-tab paste uses the in-memory fragment and does not depend on clipboard permissions.
+
+Shortcuts are ignored while a label input or another editable field has focus, and `Ctrl/Cmd+C` is left to the browser when text is selected. Clipboard and history commands can also be called directly:
+
+```ts
+editor.copySelection()
+editor.cutSelection()
+await editor.paste()
+editor.duplicateSelection()
+editor.undo()
+editor.redo()
+```
+
+Demo-specific mutations can join the same history through the recorder hook:
+
+```ts
+editor.recordHistory('Toggle task completion', 'Completion restored.', () => {
+  task.completed = !task.completed
+})
+```
+
+`GraphEditorOptions.onGraphChange` runs after every recorded change, undo and redo, which makes it a convenient persistence point.
 
 ## Graph model
 
@@ -73,6 +117,30 @@ canvas.mount()
 ```
 
 The canvas needs the same viewport/surface wrapper structure as the demo. See [`src/index.html`](../src/index.html).
+
+## Reacting to renders
+
+The canvas dispatches a bubbling `graph-rendered` event on its container after each completed render, once the node elements exist:
+
+```ts
+container.addEventListener('graph-rendered', () => {
+  container.querySelectorAll('graph-node').forEach((node) => {
+    // Decorate or inspect the rendered node here.
+  })
+})
+```
+
+Interactive light-DOM children inside a node (inputs, buttons, links, selects and contenteditable elements) handle their own activation without starting the label editor. Add `data-graph-edit="ignore"` to another element to opt it out of label editing too.
+
+Node neighbour queries are available on the model:
+
+```ts
+graph.getNode('build')                 // node or undefined
+graph.getIncomingEdges('build')        // edges whose target is the node
+graph.getOutgoingEdges('build')        // edges whose source is the node
+graph.getPredecessorIds('build')       // ['plan']
+graph.getSuccessorIds('build')         // direct successors
+```
 
 ## Demo persistence
 

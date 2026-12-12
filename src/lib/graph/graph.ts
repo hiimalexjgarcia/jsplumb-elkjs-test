@@ -26,6 +26,31 @@ export class Graph {
     readonly edges: GraphEdge[],
   ) {}
 
+  /** Find a node by id. */
+  getNode(id: string): GraphNode | undefined {
+    return this.nodes.find((node) => node.id === id)
+  }
+
+  /** Edges that point at the node (its direct predecessors). */
+  getIncomingEdges(id: string): GraphEdge[] {
+    return this.edges.filter((edge) => edge.targetNodeId === id)
+  }
+
+  /** Edges that leave the node (its direct successors). */
+  getOutgoingEdges(id: string): GraphEdge[] {
+    return this.edges.filter((edge) => edge.sourceNodeId === id)
+  }
+
+  /** Ids of the node's direct predecessors. */
+  getPredecessorIds(id: string): string[] {
+    return this.getIncomingEdges(id).map((edge) => edge.sourceNodeId)
+  }
+
+  /** Ids of the node's direct successors. */
+  getSuccessorIds(id: string): string[] {
+    return this.getOutgoingEdges(id).map((edge) => edge.targetNodeId)
+  }
+
   addNode(position?: GraphPosition): GraphNode {
     const label = this.nextNodeLabel()
     const node: GraphNode = { id: crypto.randomUUID(), label }

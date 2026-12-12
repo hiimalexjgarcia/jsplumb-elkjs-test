@@ -1,3 +1,5 @@
+import { isInteractivePath } from '../dom/interaction'
+
 interface LabelChangeDetail {
   label: string
 }
@@ -67,10 +69,14 @@ export class GraphNodeElement extends HTMLElement {
       <div class="node"><slot></slot></div>
     `
 
-    this.addEventListener('dblclick', () => this.startEditing())
+    this.addEventListener('dblclick', (event) => {
+      if (!isInteractivePath(event.composedPath())) {
+        this.startEditing()
+      }
+    })
     // Touch devices do not fire dblclick, so detect a double-tap manually.
     this.addEventListener('pointerup', (event) => {
-      if (event.pointerType !== 'touch' || this.editingInput) {
+      if (event.pointerType !== 'touch' || this.editingInput || isInteractivePath(event.composedPath())) {
         return
       }
       const now = performance.now()

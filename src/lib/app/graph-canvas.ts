@@ -4,6 +4,7 @@ import type { LayoutDirection, LayoutAlgorithm } from '../layout/elk-layout'
 import { GraphConnectionController } from './graph-connection-controller'
 import { GraphInteractionController } from './graph-interaction-controller'
 import { GraphNodeDragController } from './graph-node-drag-controller'
+import type { GraphHistory } from './graph-history'
 import { LayoutTransition } from './layout-transition'
 import { GraphViewportController } from './graph-viewport-controller'
 import { GraphSceneRenderer } from './graph-scene-renderer'
@@ -11,6 +12,13 @@ import { GraphSceneRenderer } from './graph-scene-renderer'
 export interface GraphCanvasOptions {
   layoutDirection?: LayoutDirection
   layoutAlgorithm?: LayoutAlgorithm
+  /** When provided, connected-node creation is recorded as one undo step. */
+  history?: GraphHistory
+}
+
+/** Detail for the `graph-rendered` event dispatched on the canvas container. */
+export interface GraphRenderedDetail {
+  graph: Graph
 }
 
 export class GraphCanvas {
@@ -24,13 +32,14 @@ export class GraphCanvas {
   private mounted = false
   private disposed = false
   private readonly emptyState: HTMLElement | null
+  private readonly history?: GraphHistory
   private layoutDirection: LayoutDirection
   private layoutAlgorithm: LayoutAlgorithm
 
   constructor(
-    container: HTMLDivElement,
+    private readonly container: HTMLDivElement,
     private readonly graph: Graph,
-    viewport: HTMLDivElement,
+    private readonly viewport: HTMLDivElement,
     surface: HTMLDivElement,
     private readonly onStatus: (message: string) => void = () => {},
     private readonly onSelectNode: (nodeId: string) => void = () => {},
@@ -38,6 +47,7 @@ export class GraphCanvas {
   ) {
     this.layoutDirection = options.layoutDirection ?? 'DOWN'
     this.layoutAlgorithm = options.layoutAlgorithm ?? 'layered'
+    this.history = options.history
     this.scene = new GraphSceneRenderer(container)
     this.viewportController = new GraphViewportController(
       viewport,
@@ -53,7 +63,16 @@ export class GraphCanvas {
       graph,
       {
         getZoom: () => this.viewportController.currentZoom,
-        onCommit: (id, position) => this.graph.updateNodePosition(id, position),
+        onCommit: (id, position) => {
+          const existing = this.graph.getNode(id)
+          if (this.history && (existing?.position?.x !== position.x || existing?.position?.y !== position.y)) {
+            this.history.record('Move node', 'Node position restored.', () => {
+              this.graph.updateNodePosition(id, position)
+            })
+          } else {
+            this.graph.updateNodePosition(id, position)
+          }
+        },
         suppressClick: () => this.viewportController.suppressClickOnce(),
       },
     )
@@ -68,6 +87,7 @@ export class GraphCanvas {
       onStatus: (message) => this.onStatus(message),
       onSelectNode: (nodeId) => this.onSelectNode(nodeId),
       suppressClick: () => this.viewportController.suppressClickOnce(),
+      history: this.history,
     })
     this.transition = new LayoutTransition()
     this.emptyState = container.parentElement?.parentElement?.querySelector('#graph-empty-state') ?? null
@@ -122,14 +142,37 @@ export class GraphCanvas {
     this.viewportController.fitToScreen()
   }
 
+  /** Fit the graph when the node is not fully inside the viewport. */
+  revealNode(id: string): void {
+    const element = this.getNodeElement(id)
+    if (!element) {
+      return
+    }
+
+    const nodeRect = element.getBoundingClientRect()
+    const viewRect = this.viewport.getBoundingClientRect()
+    const margin = 8
+    const visible = nodeRect.left >= viewRect.left + margin
+      && nodeRect.right <= viewRect.right - margin
+      && nodeRect.top >= viewRect.top + margin
+      && nodeRect.bottom <= viewRect.bottom - margin
+    if (!visible) {
+      this.fitToScreen()
+    }
+  }
+
   async addConnectedNode(sourceId: string, position: GraphPosition): Promise<GraphNode> {
     if (!this.graph.nodes.some(({ id }) => id === sourceId)) {
       throw new Error(`Cannot create a node for source "${sourceId}"`)
     }
 
+    const before = this.history?.capture()
     const node = this.graph.addNode(position)
     await this.render()
     this.graph.addEdge(sourceId, node.id)
+    if (before) {
+      this.history?.commit('Add connected node', 'Connected node removed.', before)
+    }
     await this.render()
     return node
   }
@@ -180,6 +223,13 @@ export class GraphCanvas {
     })
 
     const initialRender = this.scene.sync(this.graph, layout, this.interactions)
+    // Node elements are created, removed and relabelled by the scene sync, so
+    // announce the completed render for integrations that decorate nodes.
+    this.container.dispatchEvent(new CustomEvent<GraphRenderedDetail>('graph-rendered', {
+      bubbles: true,
+      composed: true,
+      detail: { graph: this.graph },
+    }))
     const redundantIds = this.graph.findRedundantEdgeIds()
     const edgeSvg = this.scene.edgeSvg
 

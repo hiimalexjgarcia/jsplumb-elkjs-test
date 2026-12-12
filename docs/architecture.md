@@ -9,17 +9,19 @@ The library is split into small layers. Each layer depends only on the layers ab
 | `lib/graph` | In-memory model (`Graph`, nodes, edges), shared `Point`/`GraphPosition` geometry, and node sizing helpers. |
 | `lib/layout` | ELK integration. `layoutGraph` converts a `Graph` into positioned nodes and orthogonal edge routes. |
 | `lib/rendering` | Pure rendering helpers: SVG edge paths, crossing hops, and route interpolation. |
-| `lib/app` | Browser controllers that connect the model to the DOM: canvas, editor, selection, drag, connection and viewport. |
-| `lib/ui` | Custom elements (`<graph-node>`) and the context menu. |
-| `demo` | Demo entry point, sample graph and page markup. |
+| `lib/dom` | Framework-free DOM event predicates shared by the app controllers and the custom elements. |
+| `lib/app` | Browser controllers that connect the model to the DOM: canvas, editor, selection, history (`GraphHistory`), clipboard (`GraphClipboard`), drag, connection and viewport. |
+| `lib/ui` | Custom elements (`<graph-node>`), the context menu, and the optional touch bottom selection bar (`GraphSelectionBar`). |
+| `demo` | Demo entry point, sample graph, page markup, and a demo-only task layer built on the public APIs. |
 
 ## Data flow
 
 1. `Graph` owns the nodes and directed edges. It also enforces the graph rules: no duplicate edges, no cycles, and no unknown nodes.
-2. `GraphEditor` wires the page controls to `GraphCanvas` and `GraphSelectionController`.
+2. `GraphEditor` wires the page controls to `GraphCanvas`, `GraphSelectionController`, `GraphHistory` (`lib/app/graph-history.ts`), `GraphClipboard` (`lib/app/graph-clipboard.ts`), and `GraphSelectionBar` (`lib/ui/graph-selection-bar.ts`).
 3. `GraphCanvas.render()` asks `layoutGraph` for positions, then `GraphSceneRenderer.sync()` creates or updates the DOM elements.
-4. `LayoutTransition` animates nodes and edge routes between the previous and next layout.
-5. Controllers (`GraphNodeDragController`, `GraphConnectionController`, `GraphViewportController`, `GraphInteractionController`) handle pointer input and report back through callbacks.
+4. After the scene syncs, the canvas dispatches a bubbling `graph-rendered` event so integrations can decorate the current node elements.
+5. `LayoutTransition` animates nodes and edge routes between the previous and next layout.
+6. Controllers (`GraphNodeDragController`, `GraphConnectionController`, `GraphViewportController`, `GraphInteractionController`) handle pointer input and report back through callbacks.
 
 ## Shared helpers
 
@@ -28,7 +30,8 @@ Some behaviour is deliberately centralised so the controllers stay small:
 - `Graph.isReachable()` is the single traversal used for cycle detection and redundant-edge detection.
 - `connectNodes()` in `lib/app/graph-connection-controller.ts` validates and adds connections. Both click-to-connect and drag-to-connect use it, so their rules and messages stay in sync.
 - `nodePositionFromCenter()` in `lib/graph/node-geometry.ts` converts a canvas centre point into a node's top-left position.
-- `lib/app/graph-dom.ts` contains the small DOM helpers shared by the controllers (finding nodes/edges on an event path, hit testing, editable-field detection).
+- `lib/app/graph-dom.ts` contains the small DOM helpers shared by the controllers (finding nodes/edges on an event path and hit testing).
+- `lib/dom/interaction.ts` contains the event-path predicates shared by the controllers and `<graph-node>` (editable fields and interactive controls).
 
 ## Redundant (transient) connections
 
@@ -56,11 +59,24 @@ path.classList.toggle('graph-edge-redundant', redundantIds.has(path.dataset.edge
 
 In [`src/scss/_graph-canvas.scss`](../src/scss/_graph-canvas.scss), redundant edges are dashed amber (`#fd7e14`) and switch to blue (`#0d6efd`) when selected. Dark mode uses yellow (`#ffc107`). Coverage lives in [`src/lib/graph/graph.test.ts`](../src/lib/graph/graph.test.ts).
 
+## Demo task layer
+
+The demo's task-management behaviour is not part of the library. [`src/demo/task-graph.ts`](../src/demo/task-graph.ts) subclasses `Graph` to add a `completed` flag and task-like labels for new nodes, then [`TaskMode`](../src/demo/task-mode.ts) decorates each `<graph-node>` after it is rendered:
+
+- The checkbox is appended to the node's light DOM, which `<graph-node>` renders through its slot.
+- Readiness is derived from the existing graph edges with `Graph.getIncomingEdges()`: a task is ready when every direct predecessor is complete.
+- The layer listens for the canvas's `graph-rendered` event and the node's bubbling `label-change` event, so it re-syncs after renders, undo and label edits.
+- Demo-only styles live in [`src/demo/task-mode.scss`](../src/demo/task-mode.scss).
+
+The library only provides generic hooks here: the light-DOM slot, the render event, neighbour queries and label events. Task semantics stay in `src/demo`.
+
 ## Extension points
 
-- Custom node rendering via the `graph-node` custom element.
+- Custom node rendering via the `graph-node` custom element and its light-DOM slot (the demo uses this for task checkboxes).
+- The `graph-rendered` event on the canvas container for post-render decoration.
+- Node neighbour queries on `Graph`: `getNode()`, `getIncomingEdges()`, `getOutgoingEdges()`, `getPredecessorIds()` and `getSuccessorIds()`.
 - Layout direction and algorithm via `GraphCanvasOptions`.
-- Status and selection callbacks passed to `GraphCanvas` / `GraphEditor`.
+- Status and selection callbacks passed to `GraphCanvas` / `GraphEditor`, plus `GraphEditorOptions.onGraphChange` and `GraphEditor.recordHistory()` for persisting and recording custom mutations in the shared undo stack.
 
 ## Packaging
 

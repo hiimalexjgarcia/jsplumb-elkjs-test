@@ -2,18 +2,13 @@ import type { Graph } from '../graph/graph'
 import { nodePositionFromCenter } from '../graph/node-geometry'
 import type { GraphCanvas } from './graph-canvas'
 import { connectNodes } from './graph-connection-controller'
-import { isEditablePath } from './graph-dom'
+import { createFragment, pasteFragment, type GraphClipboard, type GraphFragment } from './graph-clipboard'
+import { isInteractivePath } from './graph-dom'
+import type { GraphHistory } from './graph-history'
 
 export type GraphSelection =
   | { type: 'node'; id: string }
   | { type: 'edge'; id: string }
-
-export type GraphSnapshot = {
-  nodes: { id: string; label: string; position?: { x: number; y: number } }[]
-  edges: { id: string; sourceNodeId: string; targetNodeId: string }[]
-}
-
-export type UndoAction = { snapshot: GraphSnapshot; message: string }
 
 export interface GraphSelectionButtons {
   connect: HTMLButtonElement
@@ -27,8 +22,10 @@ export interface GraphSelectionControllerOptions {
   graph: Graph
   canvas: GraphCanvas
   buttons: GraphSelectionButtons
+  history: GraphHistory
+  clipboard: GraphClipboard
+  onSelectionChange?: (selection: GraphSelection | undefined) => void
   onSelectionStatus?: (message: string) => void
-  onUndoAction?: (action: UndoAction) => void
   onStatus?: (message: string, options?: { transient?: boolean }) => void
 }
 
@@ -40,12 +37,22 @@ export class GraphSelectionController {
   private readonly graph: Graph
   private readonly canvas: GraphCanvas
   private readonly buttons: GraphSelectionButtons
+  private readonly history: GraphHistory
+  private readonly clipboard: GraphClipboard
+  private readonly onSelectionChange: (selection: GraphSelection | undefined) => void
   private readonly onSelectionStatus: (message: string) => void
-  private readonly onUndoAction: (action: UndoAction) => void
   private readonly onStatus: (message: string, options?: { transient?: boolean }) => void
 
   get selectionType(): GraphSelection['type'] | undefined {
     return this.selection?.type
+  }
+
+  get selectedNodeId(): string | undefined {
+    return this.selection?.type === 'node' ? this.selection.id : undefined
+  }
+
+  get selectedEdgeId(): string | undefined {
+    return this.selection?.type === 'edge' ? this.selection.id : undefined
   }
 
   constructor(options: GraphSelectionControllerOptions) {
@@ -53,8 +60,10 @@ export class GraphSelectionController {
     this.graph = options.graph
     this.canvas = options.canvas
     this.buttons = options.buttons
+    this.history = options.history
+    this.clipboard = options.clipboard
+    this.onSelectionChange = options.onSelectionChange ?? (() => {})
     this.onSelectionStatus = options.onSelectionStatus ?? (() => {})
-    this.onUndoAction = options.onUndoAction ?? (() => {})
     this.onStatus = options.onStatus ?? (() => {})
   }
 
@@ -119,31 +128,106 @@ export class GraphSelectionController {
     }
   }
 
-  private snapshotGraph(): GraphSnapshot {
-    return {
-      nodes: this.graph.nodes.map((n) => ({ ...n, position: n.position ? { ...n.position } : undefined })),
-      edges: this.graph.edges.map((e) => ({ ...e })),
+  /** Copy the selected node. Edges are intentionally not copied. */
+  copySelection(): void {
+    const nodeId = this.selectedNodeId
+    const node = nodeId ? this.graph.getNode(nodeId) : undefined
+    if (!node) {
+      this.onStatus('Select a node to copy.')
+      return
+    }
+
+    const fragment = createFragment(this.graph, [node.id], 'copy')
+    if (!fragment) {
+      this.onStatus('Nothing to copy.')
+      return
+    }
+
+    this.clipboard.write(fragment)
+    this.onStatus(`Copied "${node.label}".`)
+  }
+
+  /** Cut the selected node and its incident edges so paste can restore them. */
+  cutSelection(): boolean {
+    const nodeId = this.selectedNodeId
+    const node = nodeId ? this.graph.getNode(nodeId) : undefined
+    if (!node) {
+      this.onStatus('Select a node to cut.')
+      return false
+    }
+
+    const fragment = createFragment(this.graph, [node.id], 'cut')
+    if (!fragment) {
+      this.onStatus('Nothing to cut.')
+      return false
+    }
+
+    this.clipboard.write(fragment)
+    this.history.record('Cut node', `Node "${node.label}" restored.`, () => {
+      this.graph.removeNode(node.id)
+    })
+    this.clearConnectSource(node.id)
+    this.setSelection(undefined)
+    this.onStatus(`Cut "${node.label}".`)
+    this.render()
+    return true
+  }
+
+  duplicateSelection(): void {
+    const nodeId = this.selectedNodeId
+    const node = nodeId ? this.graph.getNode(nodeId) : undefined
+    if (!node) {
+      this.onStatus('Select a node to duplicate.')
+      return
+    }
+
+    const fragment = createFragment(this.graph, [node.id], 'copy')
+    if (!fragment) {
+      this.onStatus('Nothing to duplicate.')
+      return
+    }
+
+    void this.insertFragment(fragment, 'Duplicate node', 'Duplicated node removed.')
+  }
+
+  /** Paste the in-memory clipboard. Edges are restored for cut fragments. */
+  async paste(): Promise<void> {
+    const fragment = this.clipboard.read()
+    if (!fragment) {
+      this.onStatus('Nothing to paste.')
+      return
+    }
+
+    const inserted = await this.insertFragment(
+      fragment,
+      fragment.kind === 'cut' ? 'Paste cut node' : 'Paste node',
+      'Pasted node removed.',
+    )
+    if (inserted && fragment.kind === 'cut') {
+      this.clipboard.consumeCut()
     }
   }
 
   deleteNode(nodeId: string): void {
     const node = this.graph.nodes.find((n) => n.id === nodeId)
     if (!node) return
-    this.onUndoAction({ snapshot: this.snapshotGraph(), message: `Node "${node.label}" restored.` })
-    this.graph.removeNode(nodeId)
+    this.history.record('Delete node', `Node "${node.label}" restored.`, () => {
+      this.graph.removeNode(nodeId)
+    })
     this.clearConnectSource(nodeId)
     this.setSelection(undefined)
-    this.onStatus(`Node "${node.label}" deleted. Press Ctrl+Z to undo.`)
+    this.onStatus(`Node "${node.label}" deleted.`)
     this.render()
   }
 
   deleteEdge(edgeId: string): void {
     const edge = this.graph.edges.find((e) => e.id === edgeId)
     if (!edge) return
-    this.onUndoAction({ snapshot: this.snapshotGraph(), message: 'Edge restored.' })
-    this.graph.removeEdge(edgeId)
+    this.history.record('Delete edge', 'Edge restored.', () => {
+      this.graph.removeEdge(edgeId)
+    })
     this.setSelection(undefined)
-    this.onStatus('Edge deleted. Press Ctrl+Z to undo.')
+    this.onStatus('Edge deleted.')
     this.render()
   }
 
@@ -152,7 +236,7 @@ export class GraphSelectionController {
     node?: HTMLElementTagNameMap['graph-node'],
     edge?: SVGPathElement,
   ): void {
-    if (isEditablePath(event.composedPath())) {
+    if (isInteractivePath(event.composedPath())) {
       return
     }
 
@@ -197,6 +281,7 @@ export class GraphSelectionController {
     const sourceId = this.connectSourceId
     this.connectSourceId = undefined
     this.onStatus('Creating connected node...')
+    // GraphCanvas records this as a single history entry (node + edge).
     this.canvas.addConnectedNode(sourceId, nodePositionFromCenter(point)).then((node) => {
       this.exitConnectMode()
       this.selectNode(node.id)
@@ -215,12 +300,14 @@ export class GraphSelectionController {
       return
     }
 
+    const before = this.history.capture()
     const result = connectNodes(this.graph, this.connectSourceId, node.id)
     if (!result.ok) {
       this.onStatus(result.message)
       return
     }
 
+    this.history.commit('Connect nodes', 'Edge removed.', before)
     this.connectSourceId = undefined
     this.exitConnectMode()
     this.selectNode(node.id)
@@ -260,6 +347,7 @@ export class GraphSelectionController {
     } else {
       this.onSelectionStatus('')
     }
+    this.onSelectionChange(selection)
   }
 
   insertSelectedEdge(): void {
@@ -275,15 +363,56 @@ export class GraphSelectionController {
     if (!edge) {
       return
     }
+
+    const before = this.history.capture()
     const node = this.graph.addNode()
     this.graph.removeEdge(edgeId)
     this.graph.addEdge(edge.sourceNodeId, node.id)
     this.graph.addEdge(node.id, edge.targetNodeId)
+    this.history.commit('Insert node on edge', 'Inserted node removed.', before)
+
     this.setSelection(undefined)
-    this.onStatus('Node inserted on edge.')
-    this.render()
-    this.selectNode(node.id)
-    requestAnimationFrame(() => this.canvas.getNodeElement(node.id)?.editLabel())
+    this.onStatus('Node inserted on edge.', { transient: true })
+    this.canvas.render().then(() => {
+      if (!this.graph.getNode(node.id)) {
+        return
+      }
+      this.selectNode(node.id)
+      this.canvas.getNodeElement(node.id)?.editLabel()
+    }).catch(console.error)
+  }
+
+  private async insertFragment(fragment: GraphFragment, label: string, message: string): Promise<boolean> {
+    const before = this.history.capture()
+    const result = pasteFragment(this.graph, fragment)
+    if (result.nodeIds.length === 0) {
+      this.onStatus('Nothing to paste.')
+      return false
+    }
+
+    this.history.commit(label, message, before)
+    const count = result.nodeIds.length
+    const nodeWord = count === 1 ? 'node' : 'nodes'
+    const edgeWord = result.skippedEdges === 1 ? 'edge' : 'edges'
+    this.onStatus(result.skippedEdges > 0
+      ? `Pasted ${count} ${nodeWord}; skipped ${result.skippedEdges} ${edgeWord}.`
+      : `Pasted ${count} ${nodeWord}.`)
+
+    try {
+      await this.canvas.render()
+    } catch (error) {
+      console.error(error)
+      this.onStatus('Pasted the node, but the canvas could not be rendered.')
+      return true
+    }
+
+    const pastedNodeId = result.nodeIds[0]
+    if (!this.graph.getNode(pastedNodeId)) {
+      return true
+    }
+    this.selectNode(pastedNodeId)
+    requestAnimationFrame(() => this.canvas.revealNode(pastedNodeId))
+    return true
   }
 
   private updateConnectModeStatus(): void {
