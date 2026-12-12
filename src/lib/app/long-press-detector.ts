@@ -1,4 +1,4 @@
-import { isEditablePath } from './graph-dom'
+import { isInteractivePath } from './graph-dom'
 
 interface LongPressCallbacks {
   /** Fired after the press is held without moving. */
@@ -49,7 +49,7 @@ export class LongPressDetector {
     this.path = event.composedPath()
     this.timer = window.setTimeout(() => {
       this.timer = undefined
-      if (!this.start || isEditablePath(this.path)) {
+      if (!this.start || isInteractivePath(this.path)) {
         return
       }
       this.handled = true

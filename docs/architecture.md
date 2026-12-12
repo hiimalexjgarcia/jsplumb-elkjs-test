@@ -10,14 +10,14 @@ The library is split into small layers. Each layer depends only on the layers ab
 | `lib/layout` | ELK integration. `layoutGraph` converts a `Graph` into positioned nodes and orthogonal edge routes. |
 | `lib/rendering` | Pure rendering helpers: SVG edge paths, crossing hops, and route interpolation. |
 | `lib/dom` | Framework-free DOM event predicates shared by the app controllers and the custom elements. |
-| `lib/app` | Browser controllers that connect the model to the DOM: canvas, editor, selection, drag, connection and viewport. |
-| `lib/ui` | Custom elements (`<graph-node>`) and the context menu. |
+| `lib/app` | Browser controllers that connect the model to the DOM: canvas, editor, selection, history (`GraphHistory`), clipboard (`GraphClipboard`), drag, connection and viewport. |
+| `lib/ui` | Custom elements (`<graph-node>`), the context menu, and the optional touch bottom selection bar (`GraphSelectionBar`). |
 | `demo` | Demo entry point, sample graph, page markup, and a demo-only task layer built on the public APIs. |
 
 ## Data flow
 
 1. `Graph` owns the nodes and directed edges. It also enforces the graph rules: no duplicate edges, no cycles, and no unknown nodes.
-2. `GraphEditor` wires the page controls to `GraphCanvas` and `GraphSelectionController`.
+2. `GraphEditor` wires the page controls to `GraphCanvas`, `GraphSelectionController`, `GraphHistory` (`lib/app/graph-history.ts`), `GraphClipboard` (`lib/app/graph-clipboard.ts`), and `GraphSelectionBar` (`lib/ui/graph-selection-bar.ts`).
 3. `GraphCanvas.render()` asks `layoutGraph` for positions, then `GraphSceneRenderer.sync()` creates or updates the DOM elements.
 4. After the scene syncs, the canvas dispatches a bubbling `graph-rendered` event so integrations can decorate the current node elements.
 5. `LayoutTransition` animates nodes and edge routes between the previous and next layout.
@@ -76,7 +76,7 @@ The library only provides generic hooks here: the light-DOM slot, the render eve
 - The `graph-rendered` event on the canvas container for post-render decoration.
 - Node neighbour queries on `Graph`: `getNode()`, `getIncomingEdges()`, `getOutgoingEdges()`, `getPredecessorIds()` and `getSuccessorIds()`.
 - Layout direction and algorithm via `GraphCanvasOptions`.
-- Status and selection callbacks passed to `GraphCanvas` / `GraphEditor`.
+- Status and selection callbacks passed to `GraphCanvas` / `GraphEditor`, plus `GraphEditorOptions.onGraphChange` and `GraphEditor.recordHistory()` for persisting and recording custom mutations in the shared undo stack.
 
 ## Packaging
 

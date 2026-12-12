@@ -43,10 +43,23 @@ if (!canvas) {
 
 // The task layer is a demo concern: it decorates the library's nodes and
 // derives readiness from the graph's existing edge data.
-const taskMode = new TaskMode(graph, canvas, () => saveGraph(graph))
+let editor: GraphEditor | undefined
+const taskMode = new TaskMode(
+  graph,
+  canvas,
+  () => saveGraph(graph),
+  (label, message, mutate) => {
+    // Completion toggles become undoable alongside library edits.
+    if (editor) {
+      editor.recordHistory(label, message, mutate)
+    } else {
+      mutate()
+    }
+  },
+)
 taskMode.mount()
 
-const editor = new GraphEditor(root, graph)
+editor = new GraphEditor(root, graph, { onGraphChange: () => saveGraph(graph) })
 editor.mount()
 
 window.addEventListener('beforeunload', () => {

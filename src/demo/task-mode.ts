@@ -45,6 +45,11 @@ export class TaskMode {
     private readonly graph: TaskGraph,
     private readonly container: HTMLElement,
     private readonly onChange: () => void = () => {},
+    private readonly record: (
+      label: string,
+      message: string,
+      mutate: () => void,
+    ) => void = (_label, _message, mutate) => mutate(),
   ) {}
 
   mount(): void {
@@ -264,7 +269,10 @@ export class TaskMode {
       if (!node) {
         return
       }
-      ;(node as TaskNode).completed = checkbox.checked
+      const completed = checkbox.checked
+      this.record('Toggle task completion', 'Completion restored.', () => {
+        ;(node as TaskNode).completed = completed
+      })
       // Readiness of every dependent task can change, so re-sync the scene.
       this.sync()
       this.onChange()

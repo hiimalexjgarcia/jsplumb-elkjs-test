@@ -1,4 +1,4 @@
-export { isEditablePath } from '../dom/interaction'
+export { isEditablePath, isInteractivePath } from '../dom/interaction'
 
 export type GraphNodeElement = HTMLElementTagNameMap['graph-node']
 

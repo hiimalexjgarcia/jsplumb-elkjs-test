@@ -1,5 +1,6 @@
 import type { Graph, GraphNode, GraphPosition, Point } from '../graph/graph'
 import { nodePositionFromCenter } from '../graph/node-geometry'
+import type { GraphHistory } from './graph-history'
 import {
   endpointFromPath,
   isEditablePath,
@@ -87,6 +88,8 @@ export interface ConnectionCallbacks {
   onSelectNode: (nodeId: string) => void
   /** Swallow the click synthesized after a connection drag. */
   suppressClick: () => void
+  /** Records drag-created edges; connected-node creation is recorded by the canvas. */
+  history?: GraphHistory
 }
 
 /**
@@ -233,12 +236,16 @@ export class GraphConnectionController {
   }
 
   private connectToNode(sourceId: string, targetId: string): void {
+    const before = this.callbacks.history?.capture()
     const result = connectNodes(this.callbacks.graph, sourceId, targetId)
     if (!result.ok) {
       this.callbacks.onStatus(result.message)
       return
     }
 
+    if (before) {
+      this.callbacks.history?.commit('Connect nodes', 'Edge removed.', before)
+    }
     this.callbacks.onSelectNode(targetId)
     this.callbacks.onStatus('Connected.')
     this.callbacks.render()

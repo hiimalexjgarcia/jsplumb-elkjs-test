@@ -78,7 +78,14 @@
       </div>
       <div class="graph-status-row">
         <span id="graph-action-status" class="small text-secondary" role="status" aria-live="polite"></span>
-        <button id="undo-last" type="button" class="btn btn-sm btn-outline-secondary graph-undo" aria-label="Undo last deletion" title="Undo last deletion (Ctrl+Z)" hidden>Undo</button>
+        <span id="graph-history" class="graph-history" hidden>
+          <button id="undo-last" type="button" class="btn btn-sm btn-outline-secondary graph-undo" aria-label="Undo" aria-keyshortcuts="Control+Z Meta+Z" title="Undo (Ctrl+Z)" disabled>
+            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+          </button>
+          <button id="redo-last" type="button" class="btn btn-sm btn-outline-secondary graph-undo" aria-label="Redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" title="Redo (Ctrl+Shift+Z)" disabled>
+            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+          </button>
+        </span>
         <span id="graph-selection-status" class="small text-secondary ms-2" aria-live="polite"></span>
       </div>
       <div id="graph-shortcuts" class="graph-shortcuts" role="dialog" aria-label="Shortcuts" hidden>
@@ -94,7 +101,12 @@
           <li><kbd>F</kbd> Fit graph</li>
           <li><kbd>+</kbd> / <kbd>-</kbd> Zoom in / out</li>
           <li><kbd>G</kbd> View task graph JSON</li>
-          <li><kbd>Ctrl/Cmd+Z</kbd> Undo last delete</li>
+          <li><kbd>Ctrl/Cmd+C</kbd> Copy selected task</li>
+          <li><kbd>Ctrl/Cmd+X</kbd> Cut selected task</li>
+          <li><kbd>Ctrl/Cmd+V</kbd> Paste</li>
+          <li><kbd>Ctrl/Cmd+D</kbd> Duplicate selected task</li>
+          <li><kbd>Ctrl/Cmd+Z</kbd> Undo</li>
+          <li><kbd>Ctrl/Cmd+Shift+Z</kbd> Redo</li>
           <li><kbd>Esc</kbd> Clear selection / cancel</li>
           <li><kbd>?</kbd> Toggle this help</li>
         </ul>
@@ -102,7 +114,7 @@
         <div class="graph-shortcuts__touch">
           <p class="graph-shortcuts__subtitle small text-secondary mb-1 mt-2">Touch</p>
           <ul class="graph-shortcuts__list">
-            <li><kbd>Tap</kbd> Select a task or edge</li>
+            <li><kbd>Tap</kbd> Select a task or edge to open the bottom action bar</li>
             <li><kbd>Long-press</kbd> Task and edge actions</li>
             <li><kbd>Drag</kbd> Pan the canvas</li>
             <li><kbd>Pinch</kbd> Zoom</li>
@@ -120,6 +132,44 @@
         <div id="graph-surface" class="graph-surface">
           <div id="graph-canvas"></div>
         </div>
+      </div>
+      <div id="graph-selection-bar" class="graph-selection-bar" role="toolbar" aria-label="Selection and clipboard actions" hidden>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-selection-action="undo">
+          <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+          <span>Undo</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-selection-action="redo">
+          <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+          <span>Redo</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-selection-action="edit" aria-label="Edit selected task" title="Edit selected task">
+          <i class="bi bi-pencil" aria-hidden="true"></i>
+          <span>Edit</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-selection-action="copy" aria-label="Copy selected task" title="Copy selected task">
+          <i class="bi bi-copy" aria-hidden="true"></i>
+          <span>Copy</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-selection-action="cut" aria-label="Cut selected task" title="Cut selected task">
+          <i class="bi bi-scissors" aria-hidden="true"></i>
+          <span>Cut</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-selection-action="insert" aria-label="Insert task on connection" title="Insert task on connection">
+          <i class="bi bi-diagram-2" aria-hidden="true"></i>
+          <span>Insert</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-selection-action="paste" aria-label="Paste task" title="Paste task">
+          <i class="bi bi-clipboard" aria-hidden="true"></i>
+          <span>Paste</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-danger" data-selection-action="delete" aria-label="Delete selection" title="Delete selection">
+          <i class="bi bi-trash" aria-hidden="true"></i>
+          <span>Delete</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-primary" data-selection-action="add" aria-label="Add task" aria-pressed="false" title="Add task">
+          <i class="bi bi-plus-lg" aria-hidden="true"></i>
+          <span>Add</span>
+        </button>
       </div>
       <div
         id="graph-modal"

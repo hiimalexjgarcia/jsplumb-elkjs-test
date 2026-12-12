@@ -25,6 +25,12 @@ export class GraphContextMenu<TAction> {
     this.element.style.zIndex = '1080'
     this.element.addEventListener('keydown', (event) => this.handleMenuKeydown(event))
     this.element.addEventListener('focusout', (event) => {
+      // Lifting a finger after a touch long-press can blur the menu to the
+      // document body (relatedTarget === null). Keep the menu open in that
+      // case; an outside pointerdown still closes it.
+      if (event.relatedTarget === null) {
+        return
+      }
       if (!(event.relatedTarget instanceof Node) || !this.element.contains(event.relatedTarget)) {
         this.hide(false)
       }

@@ -1,5 +1,5 @@
 import type { Graph } from '../graph/graph'
-import { isEditablePath, nodeFromPathOrPoint } from './graph-dom'
+import { isInteractivePath, nodeFromPathOrPoint } from './graph-dom'
 
 /**
  * Node-level interaction wiring: focus management and label edits.
@@ -55,7 +55,7 @@ export class GraphInteractionController {
 
   private focusNodeAtEvent(event: MouseEvent): void {
     const path = event.composedPath()
-    if (isEditablePath(path)) {
+    if (isInteractivePath(path)) {
       return
     }
 
